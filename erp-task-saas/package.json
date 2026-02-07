@@ -1,0 +1,26 @@
+{
+  "name": "erp-task-saas",
+  "version": "1.0.0",
+  "description": "Production-grade multi-tenant ERP Task/Project Management SaaS",
+  "private": true,
+  "workspaces": [
+    "erp-core",
+    "erp-api",
+    "erp-ui"
+  ],
+  "scripts": {
+    "db:migrate": "node scripts/migrate.js",
+    "db:reset": "node scripts/db-reset.js",
+    "db:seed": "node scripts/seed-dev-data.js",
+    "dev:api": "cd erp-api && netlify dev",
+    "dev:ui": "cd erp-ui && npm run dev",
+    "build:api": "cd erp-api && npm run build",
+    "build:ui": "cd erp-ui && npm run build"
+  },
+  "devDependencies": {
+    "pg": "^8.11.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

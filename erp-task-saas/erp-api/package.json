@@ -1,0 +1,25 @@
+{
+    "name": "erp-api",
+    "version": "1.0.0",
+    "description": "Backend API for multi-tenant ERP SaaS",
+    "scripts": {
+        "dev": "netlify dev",
+        "build": "tsc",
+        "watch": "tsc --watch"
+    },
+    "dependencies": {
+        "erp-core": "file:../erp-core",
+        "pg": "^8.11.3",
+        "bcryptjs": "^2.4.3",
+        "jsonwebtoken": "^9.0.2",
+        "dotenv": "^16.4.1"
+    },
+    "devDependencies": {
+        "@types/node": "^20.11.5",
+        "@types/bcryptjs": "^2.4.6",
+        "@types/jsonwebtoken": "^9.0.5",
+        "@types/pg": "^8.10.9",
+        "typescript": "^5.3.3",
+        "netlify-cli": "^17.15.2"
+    }
+}
