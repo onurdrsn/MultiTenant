@@ -1,266 +1,242 @@
-# Multi-Tenant ERP Task Management SaaS
+# Multi-Tenant Project Management System
 
-Production-grade task and project management system with strict multi-tenant isolation, role-based permissions, and enterprise-ready architecture.
+Modern, Cloudflare Workers-based project management platform with React frontend. Built for speed, scalability, and multi-tenancy.
 
-## 🎯 Product Overview
+## 🚀 Tech Stack
 
-Real, production-ready SaaS for managing tasks and projects across multiple organizations. Built with:
+### Backend
+- **Runtime:** Cloudflare Workers
+- **Database:** PostgreSQL via @neondatabase/serverless
+- **Auth:** Web Crypto API (JWT + SHA-256)
+- **Language:** TypeScript
 
-- **Multi-tenant architecture** with database-level isolation
-- **Role-based access control** (OWNER, ADMIN, MEMBER)
-- **Granular permissions** enforced at backend
-- **Kanban-style task management** with drag-drop
-- **Immutable activity logging** for compliance
-- **PostgreSQL** with transaction-safe operations
+### Frontend
+- **Framework:** React 19 + TypeScript
+- **Build Tool:** Vite 7
+- **Styling:** Tailwind CSS v4
+- **Router:** React Router v7
+- **State:** Zustand
+- **Icons:** Lucide React
 
-## 🏗️ Architecture
+## 📁 Project Structure
 
 ```
-erp-task-saas/
-├── erp-core/          # Shared domain logic (permissions, validation)
-├── erp-api/           # Backend (Netlify Functions + PostgreSQL)
-├── erp-ui/            # Frontend (React + TypeScript)
-├── migrations/        # Database migration scripts
-└── scripts/           # Database management tools
+MultiTenant/
+├── functions/          # Cloudflare Pages Functions (Backend API)
+│   ├── api/
+│   │   └── auth/      # Authentication endpoints
+│   ├── queries/       # Database queries
+│   ├── db.ts          # Database connection
+│   └── auth-utils.ts  # JWT & password hashing
+├── shared/            # Shared validation & domain logic
+├── web/               # React frontend
+│   └── src/
+│       ├── components/ # UI components
+│       ├── pages/      # Route pages
+│       ├── services/   # API services
+│       └── stores/     # Zustand stores
+├── wrangler.toml      # Cloudflare configuration
+└── .dev.vars          # Local environment variables
 ```
 
-### Monorepo Structure
-
-- **erp-core**: Shared between frontend and backend
-  - Permission enums and role mappings
-  - Domain validation logic
-  - Authorization helpers (no HTTP, DB, or UI)
-
-- **erp-api**: Backend API (Netlify Functions)
-  - JWT-based authentication
-  - Tenant resolution middleware
-  - Permission-enforced endpoints
-  - Raw SQL queries (no ORM)
-
-- **erp-ui**: Frontend application
-  - ERP-style layout (sidebar + topbar)
-  - Table and form-oriented UI
-  - State management with stores
-  - Service layer for API calls
-
-## 🗄️ Database Design
-
-### Core Principles
-
-1. **Tenant Isolation**: Every table includes `tenant_id` with composite indexes
-2. **Soft Deletes**: `is_deleted` flag instead of hard deletes
-3. **UUID Primary Keys**: Prevents enumeration attacks
-4. **Audit Trail**: Immutable activity logs with JSONB metadata
-5. **Transaction Safety**: Position recalculation and task moves in transactions
-
-### Tables
-
-- `tenants` - Organizations
-- `users` - Global user accounts
-- `user_tenants` - User membership with roles
-- `roles` / `permissions` / `role_permissions` - Permission system
-- `projects` - Project containers
-- `tasks` - Task items with kanban positioning
-- `task_comments` - Threaded comments
-- `activity_logs` - Immutable audit trail
-
-## 🔐 Permission System
-
-### Roles
-
-- **OWNER**: Full access, cannot be removed
-- **ADMIN**: User and project management
-- **MEMBER**: Task management on assigned items
-
-### Permission Categories
-
-- `USER_*` - User management
-- `PROJECT_*` - Project CRUD and archiving
-- `TASK_*` - Task operations, assignment, commenting
-- `SETTINGS_UPDATE` - Organization settings
-- `ACTIVITY_VIEW_ALL` - Full audit access
-- `ADMIN_PANEL_ACCESS` - Admin interface
-
-Permissions are checked in middleware **before** any mutation.
-
-## 🚀 Getting Started
+## 🛠️ Development Setup
 
 ### Prerequisites
-
 - Node.js 18+
-- PostgreSQL 14+
+- PostgreSQL database
 - npm or yarn
 
-### Installation
+### 1. Install Dependencies
 
 ```bash
-# Clone and install dependencies
-cd erp-task-saas
+# Install root dependencies
 npm install
 
-# Set up environment
-cp .env.example .env
-# Edit .env with your database credentials
-
-# Create database
-createdb erp_task_saas
-
-# Run migrations
-npm run db:migrate
+# Install web dependencies
+cd web
+npm install
+cd ..
 ```
 
-### Development
+### 2. Environment Variables
+
+Create `.dev.vars` file in project root:
 
 ```bash
-# Reset database (DEVELOPMENT ONLY)
-npm run db:reset
-
-# Run migrations
-npm run db:migrate
-
-# Start API (Netlify Functions)
-npm run dev:api
-
-# Start UI (in another terminal)
-npm run dev:ui
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+JWT_SECRET=your-super-secret-key-min-32-chars
+JWT_EXPIRES_IN=7d
+NODE_ENV=development
 ```
 
-## 📊 Database Migrations
+### 3. Database Setup
 
-Migrations are pure SQL files in `migrations/` directory:
+Run the SQL migration to create tables:
 
-- `001_initial_schema.sql` - Core tables and indexes
-- `002_seed_roles_permissions.sql` - Permission system seed data
-- `003_create_functions.sql` - Stored procedures and triggers
+```sql
+-- See database schema in shared/domain/models/
+-- Run migrations from your PostgreSQL client
+```
 
-### Migration Commands
+### 4. Run Development Servers
+
+#### Option 1: Run Both (Recommended)
 
 ```bash
-# Run pending migrations
-npm run db:migrate
+# Terminal 1 - Backend (Cloudflare Workers)
+npm run dev
 
-# Reset database (drops all tables)
-npm run db:reset
-
-# Seed development data
-npm run db:seed
+# Terminal 2 - Frontend (Vite)
+cd web
+npm run dev
 ```
 
-## 🔒 Security
+#### Option 2: Run Separately
 
-### Multi-Tenant Isolation
+**Backend only:**
+```bash
+npm run dev
+# Runs on http://localhost:8788
+```
 
-- All queries MUST include `tenant_id` filter
-- Composite indexes enforce tenant-scoped queries
-- Middleware validates tenant access on every request
+**Frontend only:**
+```bash
+cd web
+npm run dev
+# Runs on http://localhost:5173
+```
 
-### Authentication
+### 5. Access Application
 
-JWT tokens contain:
-- `user_id`
-- `tenant_id`
-- `role`
+- **Frontend:** http://localhost:5173
+- **Backend API:** http://localhost:8788/api
 
-Never trust frontend input. All authorization happens in backend.
+## 🔐 Authentication
 
-### Activity Logging
+### Register
+```bash
+POST http://localhost:8788/api/auth/register
+Content-Type: application/json
 
-- Append-only table (never UPDATE or DELETE)
-- JSONB metadata for full change context
-- Automatic logging via stored functions
+{
+  "email": "user@example.com",
+  "password": "SecurePass123",
+  "firstName": "John",
+  "lastName": "Doe",
+  "organizationName": "Acme Inc",
+  "organizationSlug": "acme-inc"
+}
+```
 
-## 🧪 Testing
+### Login
+```bash
+POST http://localhost:8788/api/auth/login
+Content-Type: application/json
 
-### Verification Tests
+{
+  "email": "user@example.com",
+  "password": "SecurePass123"
+}
+```
+
+### Get User Info
+```bash
+GET http://localhost:8788/api/auth/me
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+## 🎨 UI Components
+
+All components use **pure Tailwind CSS** - zero custom CSS:
+
+- **Alert** - 4 variants (info, success, warning, error)
+- **Button** - 5 variants with loading states
+- **Input** - Error states & validation
+- **Card** - Composed card components
+
+## 📦 Build for Production
+
+### Frontend Build
+```bash
+cd web
+npm run build
+# Output: web/dist/
+```
+
+### Backend Build
+```bash
+npm run build:shared
+# Compiles TypeScript in shared/
+```
+
+## 🚀 Deployment
+
+See [CLOUDFLARE-DEPLOYMENT.md](./CLOUDFLARE-DEPLOYMENT.md) for detailed deployment instructions.
+
+**Quick Deploy:**
 
 ```bash
-# Test tenant isolation
-psql $DATABASE_URL -f tests/verify-tenant-isolation.sql
+# Login to Cloudflare
+npx wrangler login
 
-# Test permission resolution
-psql $DATABASE_URL -f tests/verify-permissions.sql
-
-# Test soft deletes
-psql $DATABASE_URL -f tests/verify-soft-delete.sql
+# Deploy
+npx wrangler pages deploy web/dist
 ```
 
-## 📦 Production Deployment
+## 🔧 Available Scripts
 
-### Environment Variables
+### Root Level
+- `npm run dev` - Start backend dev server
+- `npm run build:shared` - Build shared package
+- `npm run build:all` - Build all packages
 
-```
-DATABASE_URL=postgresql://user:pass@host:5432/dbname
-JWT_SECRET=your-production-secret
-NODE_ENV=production
-```
+### Web Directory (cd web)
+- `npm run dev` - Start frontend dev server
+- `npm run build` - Build production bundle
+- `npm run preview` - Preview production build
+- `npm run lint` - Run ESLint
 
-### Database Setup
+## 🗄️ Database Schema
 
-```bash
-# On production database
-npm run db:migrate
-```
+Key tables:
+- `users` - User accounts
+- `tenants` - Organizations
+- `user_tenants` - User-organization relationships
+- `roles` - User roles (OWNER, ADMIN, MEMBER)
+- `projects` - Projects
+- `tasks` - Tasks within projects
 
-### Netlify Deployment
+## 🔐 Security Features
 
-```bash
-# Build and deploy
-npm run build:api
-npm run build:ui
-netlify deploy --prod
-```
+- **Password Hashing:** SHA-256 via Web Crypto API
+- **JWT Authentication:** HMAC-SHA256 signed tokens
+- **Multi-tenancy:** Row-level tenant isolation
+- **CORS:** Configured in middleware
+- **Input Validation:** Shared validation schemas
 
-## 🚫 Anti-Patterns Avoided
+## 🎯 Key Features
 
-- ❌ Cross-tenant data access
-- ❌ Frontend-only authorization
-- ❌ ORM magic and hidden queries
-- ❌ Hardcoded role checks in UI
-- ❌ Demo shortcuts or placeholder components
-- ❌ Fake data or non-functional buttons
+- ✅ Multi-tenant architecture
+- ✅ JWT authentication
+- ✅ Cloudflare Workers compatible
+- ✅ PostgreSQL via HTTP
+- ✅ Modern React UI
+- ✅ Pure Tailwind CSS
+- ✅ TypeScript throughout
+- ✅ Responsive design
 
-## 📝 Development Guidelines
+## 📝 License
 
-### Backend Rules
-
-1. Every request must resolve `tenant_id`
-2. Every SQL query must include `tenant_id`
-3. Permission check before any mutation
-4. Use transactions for multi-step operations
-5. No ORM - explicit SQL only
-
-### Frontend Rules
-
-1. Dense, information-rich layouts
-2. Neutral color palette (ERP discipline)
-3. Clear action buttons and forms
-4. Handle loading and error states
-5. No dead code or dummy components
-
-## 🛠️ Technology Stack
-
-- **Backend**: Netlify Functions + TypeScript
-- **Database**: PostgreSQL 14+
-- **Frontend**: React + TypeScript + Vite
-- **Auth**: JWT
-- **State**: Custom stores
-- **Styling**: Vanilla CSS (no Tailwind for ERP look)
-
-## 📚 Additional Resources
-
-- [Permission System Design](docs/permissions.md)
-- [Migration Guide](docs/migrations.md)
-- [API Documentation](docs/api.md)
-- [Frontend Architecture](docs/frontend.md)
+MIT
 
 ## 🤝 Contributing
 
-This is a production-grade project. All contributions must:
-- Include tests
-- Follow security guidelines
-- Maintain backward compatibility
-- Include migration scripts for schema changes
+1. Fork the repository
+2. Create feature branch (`git checkout -b feature/amazing`)
+3. Commit changes (`git commit -m 'Add amazing feature'`)
+4. Push to branch (`git push origin feature/amazing`)
+5. Open Pull Request
 
-## 📄 License
+## 📧 Support
 
-Proprietary - Internal Use Only
+For issues and questions, please open a GitHub issue.

@@ -4,23 +4,33 @@
   "description": "Production-grade multi-tenant ERP Task/Project Management SaaS",
   "private": true,
   "workspaces": [
-    "erp-core",
-    "erp-api",
-    "erp-ui"
+    "shared",
+    "web"
   ],
   "scripts": {
     "db:migrate": "node scripts/migrate.js",
     "db:reset": "node scripts/db-reset.js",
-    "db:seed": "node scripts/seed-dev-data.js",
-    "dev:api": "cd erp-api && netlify dev",
-    "dev:ui": "cd erp-ui && npm run dev",
-    "build:api": "cd erp-api && npm run build",
-    "build:ui": "cd erp-ui && npm run build"
+    "dev": "wrangler pages dev functions --port 8788 --live-reload",
+    "dev:web": "cd web && npm run dev",
+    "build:shared": "cd shared && npm run build",
+    "build:web": "cd web && npm run build",
+    "build:all": "npm run build:shared",
+    "deploy": "wrangler pages deploy",
+    "install:all": "npm install && cd shared && npm install"
   },
   "devDependencies": {
-    "pg": "^8.11.3"
+    "@cloudflare/workers-types": "^4.20260207.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/uuid": "^10.0.0",
+    "@types/ws": "^8.18.1",
+    "dotenv": "^16.4.1",
+    "wrangler": "^4.63.0"
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "ws": "^8.19.0"
   }
 }
