@@ -8,8 +8,13 @@ interface ApiResponse<T> {
 
 class ApiError {
     name = 'ApiError';
+    status: number;
+    message: string;
 
-    constructor(public status: number, public message: string) { }
+    constructor(status: number, message: string) {
+        this.status = status;
+        this.message = message;
+    }
 }
 
 async function request<T>(

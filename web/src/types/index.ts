@@ -6,6 +6,11 @@ export interface User {
     tenantId: string;
     tenantName?: string;
     role: string;
+    emailVerified?: boolean;
+    plan?: {
+        type: string;
+        maxUsers: number;
+    };
 }
 
 export interface AuthResponse {
@@ -56,6 +61,7 @@ export const TaskStatus = {
     TODO: 'TODO',
     IN_PROGRESS: 'IN_PROGRESS',
     DONE: 'DONE',
+    BLOCKED: 'BLOCKED',
 } as const;
 
 export type TaskStatus = typeof TaskStatus[keyof typeof TaskStatus];

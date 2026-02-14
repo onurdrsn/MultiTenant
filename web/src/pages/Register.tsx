@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -8,10 +8,13 @@ import { Alert } from '../components/ui/Alert';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { authService } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 export const Register: React.FC = () => {
     const navigate = useNavigate();
     const setAuth = useAuthStore((state) => state.setAuth);
+    const { t } = useTranslation();
 
     const [formData, setFormData] = useState({
         email: '',
@@ -23,13 +26,52 @@ export const Register: React.FC = () => {
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [searchParams] = useSearchParams();
+    const [inviteData, setInviteData] = useState<{ tenantId: string; email: string; token: string } | null>(null);
+    const [loadingInvite, setLoadingInvite] = useState(false);
+
+    // Check for invitation token on mount
+    useEffect(() => {
+        const token = searchParams.get('token');
+        if (token) {
+            fetchInvitationDetails(token);
+        }
+    }, [searchParams]);
+
+    const fetchInvitationDetails = async (token: string) => {
+        try {
+            setLoadingInvite(true);
+            const response = await fetch(`/api/accept-invite?token=${token}`);
+            const data = await response.json();
+
+            if (data.success) {
+                setInviteData({
+                    tenantId: data.data.tenantId,
+                    email: data.data.email,
+                    token
+                });
+                setFormData(prev => ({
+                    ...prev,
+                    email: data.data.email,
+                    organizationName: 'Joining existing organization',
+                    organizationSlug: data.data.tenantId
+                }));
+            } else {
+                setError(data.error || 'Invalid invitation link');
+            }
+        } catch (err) {
+            setError('Failed to load invitation details');
+        } finally {
+            setLoadingInvite(false);
+        }
+    };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setFormData((prev) => ({ ...prev, [name]: value }));
 
-        // Auto-generate slug from organization name
-        if (name === 'organizationName') {
+        // Auto-generate slug from organization name (only if not from invitation)
+        if (name === 'organizationName' && !inviteData) {
             const slug = value
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, '-')
@@ -44,11 +86,34 @@ export const Register: React.FC = () => {
         setLoading(true);
 
         try {
-            const response = await authService.register(formData);
-            setAuth(response.user, response.token);
-            navigate('/dashboard');
-        } catch (err: any) {
-            setError(err.message || 'Registration failed');
+            // If registering via invitation, use special endpoint
+            if (inviteData) {
+                const response = await fetch('/api/auth/register-with-invite', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...formData,
+                        invitationToken: inviteData.token
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    setAuth(data.data.user, data.data.token);
+                    navigate('/dashboard');
+                } else {
+                    throw new Error(data.error || 'Registration failed');
+                }
+            } else {
+                const response = await authService.register(formData);
+                setAuth(response.user, response.token);
+                navigate('/dashboard');
+            }
+        } catch (err: unknown) {
+            if (err instanceof Error) {
+                setError(err.message);
+            } else {
+                setError(t('errors.generic'));
+            }
         } finally {
             setLoading(false);
         }
@@ -56,8 +121,8 @@ export const Register: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-blue-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4 relative">
-            {/* Theme Toggle - Fixed Top Right */}
-            <div className="absolute top-4 right-4 z-10">
+            <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+                <LanguageSwitcher />
                 <ThemeToggle />
             </div>
 
@@ -66,14 +131,31 @@ export const Register: React.FC = () => {
                     <div className="mx-auto w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-2">
                         <Building2 className="w-6 h-6 text-primary-600 dark:text-primary-400" />
                     </div>
-                    <CardTitle className="text-2xl dark:text-white">Create Your Account</CardTitle>
+                    <CardTitle className="text-2xl dark:text-white">
+                        {inviteData ? 'Accept Invitation' : t('auth.createAccount')}
+                    </CardTitle>
                     <CardDescription className="dark:text-gray-400">
-                        Start managing your projects with our powerful platform
+                        {inviteData
+                            ? `You've been invited to join an organization`
+                            : `${t('auth.signUp')} ${t('landing.heroTitleHighlight')}`
+                        }
                     </CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        {loadingInvite && (
+                            <Alert variant="info">
+                                Loading invitation details...
+                            </Alert>
+                        )}
+
+                        {inviteData && (
+                            <Alert variant="info">
+                                You're joining an existing organization. Complete your profile to get started.
+                            </Alert>
+                        )}
+
                         {error && (
                             <Alert variant="error" onClose={() => setError('')}>
                                 {error}
@@ -83,11 +165,11 @@ export const Register: React.FC = () => {
                         {/* Personal Information */}
                         <div className="space-y-4">
                             <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
-                                Personal Information
+                                {t('auth.firstName')} & {t('auth.lastName')}
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <Input
-                                    label="First Name"
+                                    label={t('auth.firstName')}
                                     name="firstName"
                                     value={formData.firstName}
                                     onChange={handleChange}
@@ -96,7 +178,7 @@ export const Register: React.FC = () => {
                                     autoComplete="given-name"
                                 />
                                 <Input
-                                    label="Last Name"
+                                    label={t('auth.lastName')}
                                     name="lastName"
                                     value={formData.lastName}
                                     onChange={handleChange}
@@ -106,7 +188,7 @@ export const Register: React.FC = () => {
                                 />
                             </div>
                             <Input
-                                label="Email"
+                                label={t('auth.email')}
                                 type="email"
                                 name="email"
                                 value={formData.email}
@@ -114,9 +196,11 @@ export const Register: React.FC = () => {
                                 placeholder="john@example.com"
                                 required
                                 autoComplete="email"
+                                disabled={!!inviteData}
+                                helperText={inviteData ? 'Email from invitation' : undefined}
                             />
                             <Input
-                                label="Password"
+                                label={t('auth.password')}
                                 type="password"
                                 name="password"
                                 value={formData.password}
@@ -124,34 +208,36 @@ export const Register: React.FC = () => {
                                 placeholder="••••••••"
                                 required
                                 autoComplete="new-password"
-                                helperText="Must be at least 8 characters"
+                                helperText={t('errors.passwordShort')}
                             />
                         </div>
 
-                        {/* Organization Information */}
-                        <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                            <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
-                                Organization Information
-                            </h3>
-                            <Input
-                                label="Organization Name"
-                                name="organizationName"
-                                value={formData.organizationName}
-                                onChange={handleChange}
-                                placeholder="Acme Inc"
-                                required
-                                helperText="Your company or team name"
-                            />
-                            <Input
-                                label="Organization Slug"
-                                name="organizationSlug"
-                                value={formData.organizationSlug}
-                                onChange={handleChange}
-                                placeholder="acme-inc"
-                                required
-                                helperText="Used in your organization's URL (auto-generated)"
-                            />
-                        </div>
+                        {/* Organization Information - Hidden if from invitation */}
+                        {!inviteData && (
+                            <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                                <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
+                                    Organization Information
+                                </h3>
+                                <Input
+                                    label="Organization Name"
+                                    name="organizationName"
+                                    value={formData.organizationName}
+                                    onChange={handleChange}
+                                    placeholder="Acme Inc"
+                                    required
+                                    helperText="Your company or team name"
+                                />
+                                <Input
+                                    label="Organization Slug"
+                                    name="organizationSlug"
+                                    value={formData.organizationSlug}
+                                    onChange={handleChange}
+                                    placeholder="acme-inc"
+                                    required
+                                    helperText="Used in your organization's URL (auto-generated)"
+                                />
+                            </div>
+                        )}
 
                         <div className="flex items-start gap-2 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
                             <input
@@ -178,7 +264,7 @@ export const Register: React.FC = () => {
                             className="w-full"
                             isLoading={loading}
                         >
-                            {loading ? 'Creating account...' : 'Create Account'}
+                            {loading ? t('common.loading') : t('auth.signUp')}
                         </Button>
                     </form>
 
@@ -188,7 +274,7 @@ export const Register: React.FC = () => {
                         </div>
                         <div className="relative flex justify-center text-sm">
                             <span className="px-4 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-                                Already have an account?
+                                {t('auth.hasAccount')}
                             </span>
                         </div>
                     </div>
@@ -196,7 +282,7 @@ export const Register: React.FC = () => {
                     <div className="text-center">
                         <Link to="/login">
                             <Button variant="ghost" size="lg" className="w-full">
-                                Sign in instead
+                                {t('auth.signIn')}
                             </Button>
                         </Link>
                     </div>

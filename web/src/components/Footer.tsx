@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+
 import { Github, Twitter, Linkedin } from 'lucide-react';
 
 export const Footer: React.FC = () => {
@@ -30,12 +30,12 @@ export const Footer: React.FC = () => {
                         <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Product</h3>
                         <ul className="space-y-2">
                             <li>
-                                <a href="#" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+                                <a href="/#features" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
                                     Features
                                 </a>
                             </li>
                             <li>
-                                <a href="#" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+                                <a href="/#pricing" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
                                     Pricing
                                 </a>
                             </li>
@@ -52,7 +52,7 @@ export const Footer: React.FC = () => {
                         <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Company</h3>
                         <ul className="space-y-2">
                             <li>
-                                <a href="#" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+                                <a href="/#about" className="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
                                     About
                                 </a>
                             </li>

@@ -1,8 +1,3 @@
-/**
- * Cloudflare Pages Functions Middleware
- * Handles CORS for all API routes
- */
-
 interface Env {
     DATABASE_URL: string;
     JWT_SECRET: string;
@@ -28,6 +23,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             headers: corsHeaders,
         });
     }
+
 
     // Continue to the actual function
     const response = await context.next();

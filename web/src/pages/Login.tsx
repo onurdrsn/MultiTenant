@@ -8,10 +8,13 @@ import { Alert } from '../components/ui/Alert';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { authService } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 export const Login: React.FC = () => {
     const navigate = useNavigate();
     const setAuth = useAuthStore((state) => state.setAuth);
+    const { t } = useTranslation();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -25,10 +28,21 @@ export const Login: React.FC = () => {
 
         try {
             const response = await authService.login({ email, password });
+
+            // Set auth state immediately, even if unverified effectively "logging them in" 
+            // but the verify page (and other protected routes) will handle the restriction
             setAuth(response.user, response.token);
+
+            // If user is not verified, redirect to verification page
+            if (!response.user.emailVerified) {
+                // Redirect without params - VerifyEmail will handle sending the code on mount
+                navigate('/verify-email');
+                return;
+            }
+
             navigate('/dashboard');
         } catch (err: any) {
-            setError(err.message || 'Login failed');
+            setError(err.message || t('errors.generic'));
         } finally {
             setLoading(false);
         }
@@ -36,8 +50,8 @@ export const Login: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-blue-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4 relative">
-            {/* Theme Toggle - Fixed Top Right */}
-            <div className="absolute top-4 right-4 z-10">
+            <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+                <LanguageSwitcher />
                 <ThemeToggle />
             </div>
 
@@ -46,8 +60,8 @@ export const Login: React.FC = () => {
                     <div className="mx-auto w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-2">
                         <LogIn className="w-6 h-6 text-primary-600 dark:text-primary-400" />
                     </div>
-                    <CardTitle className="text-2xl dark:text-white">Welcome Back</CardTitle>
-                    <CardDescription className="dark:text-gray-400">Sign in to your account to continue</CardDescription>
+                    <CardTitle className="text-2xl dark:text-white">{t('auth.welcomeBack')}</CardTitle>
+                    <CardDescription className="dark:text-gray-400">{t('auth.signIn')} {t('landing.heroTitleHighlight')}</CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-6">
@@ -59,7 +73,7 @@ export const Login: React.FC = () => {
                         )}
 
                         <Input
-                            label="Email"
+                            label={t('auth.email')}
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -69,7 +83,7 @@ export const Login: React.FC = () => {
                         />
 
                         <Input
-                            label="Password"
+                            label={t('auth.password')}
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -101,7 +115,7 @@ export const Login: React.FC = () => {
                             className="w-full"
                             isLoading={loading}
                         >
-                            {loading ? 'Signing in...' : 'Sign In'}
+                            {loading ? t('common.loading') : t('auth.login')}
                         </Button>
                     </form>
 
@@ -111,7 +125,7 @@ export const Login: React.FC = () => {
                         </div>
                         <div className="relative flex justify-center text-sm">
                             <span className="px-4 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-                                New to our platform?
+                                {t('auth.noAccount')}
                             </span>
                         </div>
                     </div>
@@ -119,7 +133,7 @@ export const Login: React.FC = () => {
                     <div className="text-center">
                         <Link to="/register">
                             <Button variant="ghost" size="lg" className="w-full">
-                                Create an account
+                                {t('auth.createAccount')}
                             </Button>
                         </Link>
                     </div>

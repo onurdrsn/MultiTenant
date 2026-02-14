@@ -14,7 +14,7 @@
     "dev:web": "cd web && npm run dev",
     "build:shared": "cd shared && npm run build",
     "build:web": "cd web && npm run build",
-    "build:all": "npm run build:shared",
+    "build:all": "npm run build:shared && npm run build:web",
     "deploy": "wrangler pages deploy",
     "install:all": "npm install && cd shared && npm install"
   },
@@ -30,7 +30,13 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@neondatabase/serverless": "^1.0.2",
+    "bcryptjs": "^3.0.3",
+    "pg": "^8.18.0",
+    "uuid": "^13.0.0",
     "ws": "^8.19.0"
   }
 }

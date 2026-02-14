@@ -37,6 +37,7 @@ export const useThemeStore = create<ThemeStore>()(
             onRehydrateStorage: () => (state) => {
                 // Apply theme on load
                 if (state && typeof document !== 'undefined') {
+                    document.documentElement.classList.remove('light', 'dark');
                     document.documentElement.classList.add(state.theme);
                 }
             },

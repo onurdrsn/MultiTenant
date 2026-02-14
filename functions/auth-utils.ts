@@ -104,6 +104,19 @@ export async function comparePassword(password: string, hash: string): Promise<b
 }
 
 /**
+ * Verify password against bcrypt hash
+ */
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+    try {
+        const bcrypt = await import('bcryptjs');
+        return await bcrypt.compare(password, hash);
+    } catch (error) {
+        console.error('Password verification error:', error);
+        return false;
+    }
+}
+
+/**
  * Base64 URL encode
  */
 function base64UrlEncode(str: string): string {

@@ -7,10 +7,17 @@ import { transaction } from '../../db';
 import { generateToken, hashPassword, errorResponse, successResponse } from '../../auth-utils';
 import { findUserByEmail, findTenantBySlug } from '../../queries/auth';
 import { validateEmail, validatePassword, validateName, validateSlug } from 'shared';
+import { sendEmail, getVerificationEmailTemplate } from '../../email-utils';
+import { validateEmail as validateEmailAdvanced } from '../../utils/emailValidator';
+import { t } from 'i18next';
 
 interface Env {
     DATABASE_URL: string;
     JWT_SECRET: string;
+    RESEND_API_KEY?: string;
+    FROM_EMAIL?: string;
+    APP_URL?: string;
+    NODE_ENV?: string;
 }
 
 interface RegisterRequest {
@@ -30,7 +37,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const body = await request.json() as RegisterRequest;
         const { email, password, firstName, lastName, organizationName, organizationSlug } = body;
 
-        // Validate inputs
+        // Advanced email validation (blocks disposable emails)
+        const emailValidationResult = await validateEmailAdvanced(email);
+        if (!emailValidationResult.isValid) {
+            return errorResponse(emailValidationResult.error || 'Invalid email address', 400);
+        }
+
+        // Basic format validation (from shared package)
         const emailValidation = validateEmail(email);
         if (!emailValidation.valid) {
             return errorResponse(emailValidation.errors[0], 400);
@@ -80,13 +93,41 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const userId = crypto.randomUUID();
         const tenantId = crypto.randomUUID();
 
+        // Generate 6-digit verification token
+        const verificationToken = Math.floor(100000 + Math.random() * 900000).toString();
+
         // Create user and organization in transaction
         const result = await transaction(env.DATABASE_URL, async (client) => {
             // Create user
+
+            // Send verification email
+            // In development, we still log for convenience
+            if (env.NODE_ENV === 'development') {
+                console.log(`[EMAIL MOCK] Verification token for ${email}: ${verificationToken}`);
+            }
+
+            // Send actual email via Resend
+            if (env.RESEND_API_KEY) {
+                // Assuming the base URL is the current origin or configured env
+                // For now, we can construct it based on specific env var or default
+                const baseUrl = env.APP_URL || 'http://localhost:5173'; // Fallback for dev
+                const verifyUrl = `${baseUrl}/verify-email`;
+
+                await sendEmail(
+                    env.RESEND_API_KEY,
+                    {
+                        to: email,
+                        subject: t('auth.verifyEmail.subject'),
+                        html: getVerificationEmailTemplate(verificationToken, verifyUrl),
+                    },
+                    env.FROM_EMAIL || 'onboarding@resend.dev'
+                );
+            }
+
             await client.query(
-                `INSERT INTO users (id, email, password_hash, first_name, last_name)
-                 VALUES ($1, $2, $3, $4, $5)`,
-                [userId, email, passwordHash, firstName, lastName]
+                `INSERT INTO users (id, email, password_hash, first_name, last_name, verification_token, email_verified_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, NULL)`,
+                [userId, email, passwordHash, firstName, lastName, verificationToken]
             );
 
             // Create tenant

@@ -31,22 +31,28 @@ export const Button: React.FC<ButtonProps> = ({
                     'hover:bg-primary-700 active:bg-primary-800',
                     'focus:ring-primary-500',
                     'shadow-sm hover:shadow-md',
+                    'dark:bg-primary-600 dark:hover:bg-primary-700', // Primary usually stays similar or slightly adjusted
                 ],
                 variant === 'secondary' && [
                     'bg-gray-600 text-white',
                     'hover:bg-gray-700 active:bg-gray-800',
                     'focus:ring-gray-500',
                     'shadow-sm hover:shadow-md',
+                    'dark:bg-gray-700 dark:hover:bg-gray-600',
                 ],
                 variant === 'outline' && [
                     'border-2 border-primary-600 text-primary-600 bg-transparent',
                     'hover:bg-primary-50 active:bg-primary-100',
                     'focus:ring-primary-500',
+                    'dark:border-primary-400 dark:text-primary-400',
+                    'dark:hover:bg-primary-900/10',
                 ],
                 variant === 'ghost' && [
                     'text-gray-700 bg-transparent',
                     'hover:bg-gray-100 active:bg-gray-200',
                     'focus:ring-gray-400',
+                    'dark:text-gray-300',
+                    'dark:hover:bg-gray-800 dark:active:bg-gray-700',
                 ],
                 variant === 'danger' && [
                     'bg-red-600 text-white',

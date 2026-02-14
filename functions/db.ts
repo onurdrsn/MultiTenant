@@ -1,9 +1,7 @@
 /**
  * Cloudflare Workers Database Connection
- * Uses @neondatabase/serverless for HTTP-based PostgreSQL
  */
-
-import { Pool, neonConfig } from '@neondatabase/serverless';
+import { Pool, neonConfig, neon } from '@neondatabase/serverless';
 import type { PoolClient, QueryResult, QueryResultRow } from '@neondatabase/serverless';
 import ws from 'ws';
 
@@ -12,36 +10,47 @@ if (typeof WebSocket === 'undefined') {
     neonConfig.webSocketConstructor = ws;
 }
 
-// Connection pool cache
-const pools = new Map<string, Pool>();
+
 
 /**
- * Get or create a connection pool for the given database URL
- */
-function getPool(databaseUrl: string): Pool {
-    if (!pools.has(databaseUrl)) {
-        pools.set(databaseUrl, new Pool({ connectionString: databaseUrl }));
-    }
-    return pools.get(databaseUrl)!;
-}
-
-/**
- * Execute a query
+ * Execute a query using the lightweight HTTP driver
+ * This is faster for single queries in serverless environments
  */
 export async function query<T extends QueryResultRow = any>(
     databaseUrl: string,
     text: string,
     params?: any[]
 ): Promise<QueryResult<T>> {
-    const poolInstance = getPool(databaseUrl);
     const start = Date.now();
+    const sql = neon(databaseUrl);
 
     try {
-        const result = await poolInstance.query<T>(text, params);
+        // neon() returns a function that executes the query and returns rows directly
+        // It does not return a full QueryResult object with rowCount etc. by default
+        // But we can wrap it to match our existing interface
+
+        // Execute query
+        // Execute query
+        // The neon() function returns a tagged template literal function.
+        // For dynamic parameterized queries with $1, $2 syntax, newer versions require explicit handling.
+        // We try to call it as a function first, but if that fails (as per the error), we might need another approach.
+        // However, the error message explicitly suggested: sql(text, params) might be deprecated in favor of tagged template or sql.query().
+        // Let's try to use the suggestion from the error message.
+        // @ts-ignore - sql.query might not be in the type definition yet
+        const rows = await (sql as any).query(text, params || []) as T[];
+
         const duration = Date.now() - start;
-        console.log('Executed query', { text, duration, rows: result.rowCount });
-        return result;
-    } catch (error) {
+        console.log('Executed query (HTTP)', { text, duration, rows: rows.length });
+
+        // Return a mock QueryResult to maintain compatibility
+        return {
+            rows,
+            rowCount: rows.length,
+            command: 'SELECT', // Approximation
+            oid: 0,
+            fields: []
+        };
+    } catch (error: any) {
         console.error('Query error:', error);
         throw error;
     }
@@ -54,28 +63,29 @@ export async function transaction<T>(
     databaseUrl: string,
     callback: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-    const poolInstance = getPool(databaseUrl);
-    const client = await poolInstance.connect();
+    const pool = new Pool({ connectionString: databaseUrl });
+    let client: PoolClient | null = null;
 
     try {
+        client = await pool.connect();
         await client.query('BEGIN');
         const result = await callback(client);
         await client.query('COMMIT');
         return result;
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (client) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                console.error('Rollback failed:', rollbackError);
+            }
+        }
         throw error;
     } finally {
-        client.release();
+        if (client) {
+            client.release();
+        }
+        await pool.end();
     }
 }
 
-/**
- * Close all connection pools (for cleanup)
- */
-export async function closeAll(): Promise<void> {
-    for (const pool of pools.values()) {
-        await pool.end();
-    }
-    pools.clear();
-}

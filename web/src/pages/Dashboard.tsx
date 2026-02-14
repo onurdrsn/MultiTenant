@@ -1,264 +1,370 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../stores/authStore';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
+import React, { useState, useEffect, useRef } from 'react';
+import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Alert } from '../components/ui/Alert';
-import { ThemeToggle } from '../components/ThemeToggle';
+import { DashboardLayout } from '../components/layout/DashboardLayout';
+import { CreateProjectModal } from '../components/modals/CreateProjectModal';
+import { CreateTaskModal } from '../components/modals/CreateTaskModal';
+import { InviteMemberModal } from '../components/modals/InviteMemberModal';
+import { KanbanColumn } from '../components/kanban/KanbanColumn';
+import { useTranslation } from 'react-i18next';
 import {
     FolderKanban,
     CheckSquare,
     Users,
     Plus,
     TrendingUp,
-    Clock,
-    LogOut,
+    ChevronDown,
 } from 'lucide-react';
+import type { Task } from '../types';
+import {
+    DndContext,
+    type DragEndEvent,
+    DragOverlay,
+    type DragStartEvent,
+    PointerSensor,
+    useSensor,
+    useSensors,
+} from '@dnd-kit/core';
+import { TaskCard } from '../components/kanban/TaskCard';
 
 export const Dashboard: React.FC = () => {
-    const navigate = useNavigate();
-    const { user, clearAuth } = useAuthStore();
+    const { t } = useTranslation();
 
-    const handleLogout = () => {
-        clearAuth();
-        navigate('/login');
+    // State for modals
+    const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
+    const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+    const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+
+    // State for data
+    const [projects, setProjects] = useState<any[]>([]);
+    const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+    const [tasks, setTasks] = useState<Task[]>([]);
+    const [loading, setLoading] = useState(false);
+
+    // Drag and drop state
+    const [activeTask, setActiveTask] = useState<Task | null>(null);
+
+    // Ref to prevent duplicate API calls in StrictMode
+    const hasFetchedProjects = useRef(false);
+
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 8,
+            },
+        })
+    );
+
+    const fetchProjects = async () => {
+        console.log('🔍 fetchProjects called at:', new Date().toISOString());
+        console.trace('fetchProjects call stack');
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/projects', {
+                headers: {
+                    'Authorization': `Bearer ${token} `
+                }
+            });
+            if (response.ok) {
+                const data = await response.json();
+                const projectList = data.data.projects || [];
+                console.log('✅ Fetched projects:', projectList.length);
+                setProjects(projectList);
+
+                // Auto-select first project if none selected
+                if (projectList.length > 0 && !selectedProjectId) {
+                    setSelectedProjectId(projectList[0].id);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to fetch projects', error);
+        }
     };
 
-    const handleCreateProject = () => {
-        // TODO: Open modal or navigate to project creation page
-        alert('Create Project feature coming soon!');
-        console.log('Create Project clicked');
+    const fetchTasks = async (projectId: string) => {
+        if (!projectId) return;
+
+        try {
+            setLoading(true);
+            const token = localStorage.getItem('token');
+            const response = await fetch(`/api/tasks?projectId=${projectId}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setTasks(data.data.tasks || []);
+            }
+        } catch (error) {
+            console.error('Failed to fetch tasks', error);
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const handleAddTask = () => {
-        // TODO: Open modal or navigate to task creation page
-        alert('Add Task feature coming soon!');
-        console.log('Add Task clicked');
+    const updateTaskStatus = async (taskId: string, newStatus: string) => {
+        console.log('Updating task:', taskId, 'to status:', newStatus);
+
+        if (!newStatus || !['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED'].includes(newStatus)) {
+            console.error('Invalid status value:', newStatus);
+            return;
+        }
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/tasks', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token} `
+                },
+                body: JSON.stringify({
+                    taskId,
+                    status: newStatus
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error('Server error:', errorData);
+                throw new Error('Failed to update task status');
+            }
+
+            // Refresh tasks after update
+            fetchTasks(selectedProjectId);
+        } catch (error) {
+            console.error('Failed to update task status', error);
+            // Revert optimistic update on error
+            fetchTasks(selectedProjectId);
+        }
     };
 
-    const handleInviteMember = () => {
-        // TODO: Open modal or navigate to invite member page
-        alert('Invite Member feature coming soon!');
-        console.log('Invite Member clicked');
+    useEffect(() => {
+        // Only fetch once, even in StrictMode
+        if (!hasFetchedProjects.current) {
+            hasFetchedProjects.current = true;
+            fetchProjects();
+        }
+    }, []);
+
+    useEffect(() => {
+        if (selectedProjectId) {
+            fetchTasks(selectedProjectId);
+        }
+    }, [selectedProjectId]);
+
+    const handleProjectCreated = (newProject?: { id: string; name: string }) => {
+        if (newProject) {
+            setProjects(prev => [...prev, newProject]);
+            setSelectedProjectId(newProject.id);
+        }
+    };
+
+    const handleTaskCreated = () => {
+        if (selectedProjectId) {
+            fetchTasks(selectedProjectId);
+        }
+    };
+
+    const handleInviteSent = () => {
+        console.log('Invite sent');
+    };
+
+    const handleDragStart = (event: DragStartEvent) => {
+        const { active } = event;
+        const task = tasks.find(t => t.id === active.id);
+        setActiveTask(task || null);
+    };
+
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+
+        setActiveTask(null);
+
+        if (!over) return;
+
+        const taskId = active.id as string;
+        const newStatus = over.id as string;
+
+        const task = tasks.find(t => t.id === taskId);
+        if (!task || task.status === newStatus) return;
+
+        // Optimistic update
+        setTasks(prev =>
+            prev.map(t =>
+                t.id === taskId ? { ...t, status: newStatus as any } : t
+            )
+        );
+
+        // Update on server
+        updateTaskStatus(taskId, newStatus);
+    };
+
+    // Group tasks by status
+    const tasksByStatus = {
+        TODO: tasks.filter(t => t.status === 'TODO'),
+        IN_PROGRESS: tasks.filter(t => t.status === 'IN_PROGRESS'),
+        DONE: tasks.filter(t => t.status === 'DONE'),
+        BLOCKED: tasks.filter(t => t.status === 'BLOCKED'),
     };
 
     const stats = [
         {
-            title: 'Projects',
-            value: '0',
-            description: 'Active projects',
+            title: t('dashboard.projects'),
+            value: projects.length.toString(),
             icon: FolderKanban,
             color: 'text-blue-600 dark:text-blue-400',
-            bgColor: 'bg-blue-100 dark:bg-blue-900/30',
         },
         {
-            title: 'Tasks',
-            value: '0',
-            description: 'Open tasks',
+            title: t('dashboard.tasks'),
+            value: tasks.length.toString(),
             icon: CheckSquare,
             color: 'text-green-600 dark:text-green-400',
-            bgColor: 'bg-green-100 dark:bg-green-900/30',
         },
         {
-            title: 'Team Members',
-            value: '1',
-            description: 'Active members',
-            icon: Users,
-            color: 'text-purple-600 dark:text-purple-400',
-            bgColor: 'bg-purple-100 dark:bg-purple-900/30',
-        },
-        {
-            title: 'Completion Rate',
-            value: '0%',
-            description: 'This month',
+            title: t('dashboard.completionRate'),
+            value: tasks.length > 0
+                ? `${Math.round((tasksByStatus.DONE.length / tasks.length) * 100)}% `
+                : '0%',
             icon: TrendingUp,
             color: 'text-orange-600 dark:text-orange-400',
-            bgColor: 'bg-orange-100 dark:bg-orange-900/30',
-        },
-    ];
-
-    const quickActions = [
-        {
-            label: 'Create Project',
-            icon: FolderKanban,
-            variant: 'primary' as const,
-            onClick: handleCreateProject,
-        },
-        {
-            label: 'Add Task',
-            icon: Plus,
-            variant: 'outline' as const,
-            onClick: handleAddTask,
-        },
-        {
-            label: 'Invite Member',
-            icon: Users,
-            variant: 'outline' as const,
-            onClick: handleInviteMember,
         },
     ];
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
-            {/* Header */}
-            <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h1>
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                Welcome back, {user?.firstName} {user?.lastName}!
-                            </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <ThemeToggle />
-                            <Button variant="ghost" size="sm" onClick={handleLogout}>
-                                <LogOut className="w-4 h-4" />
-                                Logout
-                            </Button>
-                        </div>
+        <DashboardLayout>
+            <CreateProjectModal
+                isOpen={isProjectModalOpen}
+                onClose={() => setIsProjectModalOpen(false)}
+                onSuccess={handleProjectCreated}
+            />
+            <CreateTaskModal
+                isOpen={isTaskModalOpen}
+                onClose={() => setIsTaskModalOpen(false)}
+                onSuccess={handleTaskCreated}
+                projects={projects}
+                defaultProjectId={selectedProjectId}
+            />
+            <InviteMemberModal
+                isOpen={isInviteModalOpen}
+                onClose={() => setIsInviteModalOpen(false)}
+                onSuccess={handleInviteSent}
+            />
+
+            <div className="space-y-6">
+                {/* Header with Stats */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        {stats.map((stat) => {
+                            const Icon = stat.icon;
+                            return (
+                                <div key={stat.title} className="flex items-center gap-2">
+                                    <Icon className={`w-5 h-5 ${stat.color}`} />
+                                    <div>
+                                        <p className="text-2xl font-bold text-gray-900 dark:text-white">{stat.value}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">{stat.title}</p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <Button variant="outline" onClick={() => setIsProjectModalOpen(true)}>
+                            <FolderKanban className="w-4 h-4" />
+                            {t('dashboard.createProject')}
+                        </Button>
+                        <Button variant="outline" onClick={() => setIsInviteModalOpen(true)}>
+                            <Users className="w-4 h-4" />
+                            {t('dashboard.inviteMember')}
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={() => setIsTaskModalOpen(true)}
+                            disabled={projects.length === 0}
+                        >
+                            <Plus className="w-4 h-4" />
+                            {t('dashboard.addTask')}
+                        </Button>
                     </div>
                 </div>
-            </header>
 
-            {/* Main Content */}
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-                {/* Welcome Alert */}
-                <Alert variant="info">
-                    <strong>Welcome to your workspace!</strong> Get started by creating your first project
-                    or exploring the features below.
-                </Alert>
-
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {stats.map((stat) => {
-                        const Icon = stat.icon;
-                        return (
-                            <Card key={stat.title} hover className="overflow-hidden dark:bg-gray-800 dark:border-gray-700">
-                                <CardContent className="p-6">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex-1">
-                                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{stat.title}</p>
-                                            <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{stat.value}</p>
-                                            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">{stat.description}</p>
-                                        </div>
-                                        <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                                            <Icon className={`w-6 h-6 ${stat.color}`} />
-                                        </div>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        );
-                    })}
-                </div>
-
-                {/* Quick Actions */}
-                <Card className="dark:bg-gray-800 dark:border-gray-700">
-                    <CardHeader>
-                        <CardTitle className="dark:text-white">Quick Actions</CardTitle>
-                        <CardDescription className="dark:text-gray-400">Common tasks to get you started</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            {quickActions.map((action) => {
-                                const Icon = action.icon;
-                                return (
-                                    <Button
-                                        key={action.label}
-                                        variant={action.variant}
-                                        size="lg"
-                                        className="w-full justify-start"
-                                        onClick={action.onClick}
-                                    >
-                                        <Icon className="w-5 h-5" />
-                                        {action.label}
-                                    </Button>
-                                );
-                            })}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Getting Started Guide */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Project Selector */}
+                {projects.length > 0 ? (
                     <Card className="dark:bg-gray-800 dark:border-gray-700">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2 dark:text-white">
-                                <Clock className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                                Getting Started
-                            </CardTitle>
-                            <CardDescription className="dark:text-gray-400">Follow these steps to set up your workspace</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="space-y-4">
-                                {[
-                                    {
-                                        title: 'Create your first project',
-                                        description: 'Organize your work into projects',
-                                        completed: false,
-                                    },
-                                    {
-                                        title: 'Add tasks to your project',
-                                        description: 'Break down work into manageable tasks',
-                                        completed: false,
-                                    },
-                                    {
-                                        title: 'Invite team members',
-                                        description: 'Collaborate with your team',
-                                        completed: false,
-                                    },
-                                    {
-                                        title: 'Use the Kanban board',
-                                        description: 'Visualize your workflow',
-                                        completed: false,
-                                    },
-                                ].map((step, index) => (
-                                    <div
-                                        key={index}
-                                        className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-4">
+                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    {t('dashboard.project')}:
+                                </label>
+                                <div className="relative flex-1 max-w-xs">
+                                    <select
+                                        value={selectedProjectId}
+                                        onChange={(e) => setSelectedProjectId(e.target.value)}
+                                        className="w-full px-4 py-2 pr-10 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none cursor-pointer"
                                     >
-                                        <div
-                                            className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${step.completed
-                                                ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
-                                                : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
-                                                }`}
-                                        >
-                                            {step.completed ? (
-                                                <CheckSquare className="w-4 h-4" />
-                                            ) : (
-                                                <span className="text-xs font-semibold">{index + 1}</span>
-                                            )}
-                                        </div>
-                                        <div className="flex-1">
-                                            <h4 className="text-sm font-medium text-gray-900 dark:text-white">{step.title}</h4>
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{step.description}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Recent Activity */}
-                    <Card className="dark:bg-gray-800 dark:border-gray-700">
-                        <CardHeader>
-                            <CardTitle className="dark:text-white">Recent Activity</CardTitle>
-                            <CardDescription className="dark:text-gray-400">Your latest updates and changes</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-4">
-                                    <Clock className="w-8 h-8 text-gray-400 dark:text-gray-500" />
+                                        {projects.map((project) => (
+                                            <option key={project.id} value={project.id}>
+                                                {project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
                                 </div>
-                                <p className="text-sm font-medium text-gray-900 dark:text-white">No activity yet</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    Your recent activity will appear here
-                                </p>
                             </div>
                         </CardContent>
                     </Card>
-                </div>
-            </main>
-        </div>
+                ) : (
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
+                        <CardContent className="p-8 text-center">
+                            <FolderKanban className="w-12 h-12 mx-auto text-gray-400 dark:text-gray-600 mb-4" />
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                                {t('dashboard.noProjectsTitle')}
+                            </h3>
+                            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                                {t('dashboard.noProjectsDesc')}
+                            </p>
+                            <Button variant="primary" onClick={() => setIsProjectModalOpen(true)}>
+                                <Plus className="w-4 h-4" />
+                                {t('dashboard.createProject')}
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {/* Kanban Board with Drag and Drop */}
+                {selectedProjectId && (
+                    <DndContext
+                        sensors={sensors}
+                        onDragStart={handleDragStart}
+                        onDragEnd={handleDragEnd}
+                    >
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {loading ? (
+                                <div className="col-span-full flex justify-center py-12">
+                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+                                </div>
+                            ) : (
+                                <>
+                                    <KanbanColumn status="TODO" tasks={tasksByStatus.TODO} />
+                                    <KanbanColumn status="IN_PROGRESS" tasks={tasksByStatus.IN_PROGRESS} />
+                                    <KanbanColumn status="DONE" tasks={tasksByStatus.DONE} />
+                                    <KanbanColumn status="BLOCKED" tasks={tasksByStatus.BLOCKED} />
+                                </>
+                            )}
+                        </div>
+
+                        <DragOverlay>
+                            {activeTask ? (
+                                <div className="rotate-3 opacity-80">
+                                    <TaskCard task={activeTask} />
+                                </div>
+                            ) : null}
+                        </DragOverlay>
+                    </DndContext>
+                )}
+            </div>
+        </DashboardLayout>
     );
 };

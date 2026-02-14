@@ -17,4 +17,12 @@ export const authService = {
     logout: () => {
         localStorage.removeItem('token');
     },
+
+    verify: async (data: { email: string; token: string }): Promise<{ message: string }> => {
+        return api.post<{ message: string }>('/auth/verify', data);
+    },
+
+    resendVerification: async (email: string): Promise<{ message: string }> => {
+        return api.post<{ message: string }>('/auth/resend', { email });
+    },
 };

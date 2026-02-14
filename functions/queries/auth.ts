@@ -13,6 +13,7 @@ interface User {
     last_name: string;
     is_active: boolean;
     is_deleted: boolean;
+    email_verified_at?: string; // ISO timestamp
 }
 
 interface Tenant {
@@ -92,4 +93,73 @@ export async function findTenantBySlug(
         [slug]
     );
     return result.rows[0] || null;
+}
+/**
+ * Create a new user
+ */
+export async function createUser(
+    databaseUrl: string,
+    user: {
+        email: string;
+        passwordHash: string;
+        firstName: string;
+        lastName: string;
+    }
+): Promise<User> {
+    // Generate 6-digit verification token
+    const verificationToken = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Log for manual verification (since we don't have an email provider yet)
+    console.log(`[EMAIL MOCK] Verification token for ${user.email}: ${verificationToken}`);
+
+    const result = await query<User>(
+        databaseUrl,
+        `INSERT INTO users (email, password_hash, first_name, last_name, verification_token)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [user.email, user.passwordHash, user.firstName, user.lastName, verificationToken]
+    );
+    return result.rows[0];
+}
+
+/**
+ * Verify user email
+ */
+export async function verifyUserEmail(
+    databaseUrl: string,
+    email: string,
+    token: string
+): Promise<boolean> {
+    const result = await query(
+        databaseUrl,
+        `UPDATE users 
+         SET email_verified = TRUE, verification_token = NULL 
+         WHERE email = $1 AND verification_token = $2 AND is_deleted = FALSE
+         RETURNING id`,
+        [email, token]
+    );
+    return (result.rowCount || 0) > 0;
+}
+
+export async function getUsersByTenant(
+    databaseUrl: string,
+    tenantId: string
+): Promise<any[]> {
+    const result = await query(
+        databaseUrl,
+        `SELECT u.id, u.email, u.first_name, u.last_name, r.name as role, u.is_active
+         FROM users u
+         JOIN user_tenants ut ON u.id = ut.user_id
+         JOIN roles r ON ut.role_id = r.id
+         WHERE ut.tenant_id = $1 AND u.is_deleted = FALSE AND ut.is_deleted = FALSE
+         ORDER BY u.first_name, u.last_name`,
+        [tenantId]
+    );
+    return result.rows.map(row => ({
+        id: row.id,
+        name: `${row.first_name} ${row.last_name}`,
+        email: row.email,
+        role: row.role,
+        status: row.is_active ? 'Active' : 'Inactive'
+    }));
 }
