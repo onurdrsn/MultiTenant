@@ -1,4 +1,4 @@
-.PHONY: help install build build-shared build-web dev dev-watch web test lint verify preview deploy deploy-prod migrate migrate-reset format status install-global env-setup build-pages build-worker build-pages-worker deploy-pages deploy-worker deploy-pages-worker dev-pages dev-worker dev-pages-worker
+.PHONY: help install clean build build-shared build-web build-pages build-worker build-pages-worker dev dev-pages dev-worker dev-pages-worker dev-watch web test lint verify preview deploy deploy-pages deploy-web deploy-worker deploy-pages-worker deploy-prod migrate migrate-reset format status install-global env-setup
 
 # Color output
 CYAN := \033[0;36m
@@ -6,6 +6,14 @@ GREEN := \033[0;32m
 YELLOW := \033[0;33m
 RED := \033[0;31m
 NC := \033[0m # No Color
+
+# Project paths and wrangler configs
+WEB_DIR := web
+SHARED_DIR := shared
+FUNCTIONS_DIR := functions
+WORKER_CONFIG := wrangler.toml
+PAGES_CONFIG := $(WEB_DIR)/wrangler.toml
+WORKER_DEV_PORT := 8788
 
 help: ## Display this help screen
 	@echo "$(CYAN)Monorepo Build Management$(NC)"
@@ -20,13 +28,13 @@ help: ## Display this help screen
 install: ## Install all dependencies
 	@echo "$(CYAN)Installing dependencies...$(NC)"
 	@npm ci
-	@cd shared && npm ci
-	@cd web && npm ci
+	@cd $(SHARED_DIR) && npm ci
+	@cd $(WEB_DIR) && npm ci
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
 
 clean: ## Clean all build artifacts
 	@echo "$(CYAN)Cleaning build artifacts...$(NC)"
-	@rm -rf shared/dist web/dist .wrangler node_modules shared/node_modules web/node_modules
+	@rm -rf $(SHARED_DIR)/dist $(WEB_DIR)/dist .wrangler $(FUNCTIONS_DIR)/.wrangler node_modules $(SHARED_DIR)/node_modules $(WEB_DIR)/node_modules
 	@npm cache clean --force || true
 	@echo "$(GREEN)✓ Clean complete$(NC)"
 
@@ -43,13 +51,14 @@ build-pages: ## Build frontend (Pages) only
 build-worker: ## Build Worker (API functions) only
 	@echo "$(CYAN)Building Worker (API functions)...$(NC)"
 	@npm run build:shared
+
 	@echo "$(GREEN)✓ Worker built$(NC)"
 
 build-pages-worker: ## Build both Pages and Worker
 	@echo "$(CYAN)Building Pages and Worker...$(NC)"
 	@npm run build:shared
 	@npm run build:web
-	@npm run build:functions || echo "$(YELLOW)Functions already built$(NC)"
+
 	@echo "$(GREEN)✓ Pages and Worker built$(NC)"
 
 build-shared: ## Build shared package only
@@ -68,11 +77,11 @@ dev: ## Start all development servers (Pages + Worker)
 
 dev-pages: ## Start only Pages (frontend) development
 	@echo "$(CYAN)Starting Pages (frontend) development...$(NC)"
-	@cd web && npm run dev
+	@cd $(WEB_DIR) && npm run dev
 
 dev-worker: ## Start only Worker (backend) development
 	@echo "$(CYAN)Starting Worker (backend) development...$(NC)"
-	@npm run dev
+	@npx wrangler pages dev $(FUNCTIONS_DIR) --config $(WORKER_CONFIG) --port $(WORKER_DEV_PORT) --live-reload
 
 dev-pages-worker: ## Start both Pages and Worker development
 	@echo "$(CYAN)Starting Pages and Worker development...$(NC)"
@@ -84,7 +93,7 @@ dev-watch: ## Start development with shared package watch
 
 web: ## Start only web frontend
 	@echo "$(CYAN)Starting web frontend...$(NC)"
-	@npm run dev:web
+	@cd $(WEB_DIR) && npm run dev
 
 test: ## Run type checking
 	@echo "$(CYAN)Running type checks...$(NC)"
@@ -112,20 +121,19 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 deploy-web: ## Deploy ONLY frontend (Pages)
 	@echo "$(YELLOW)⚠️  Deploying frontend to 'tenant-web'...$(NC)"
 	@npm run build:web
-	npx wrangler pages deploy web/dist --project-name=tenant-web
+	@npx wrangler pages deploy $(WEB_DIR)/dist --config $(PAGES_CONFIG)
 	@echo "$(GREEN)✓ Frontend deployment complete$(NC)"
+
+deploy-pages: deploy-web ## Alias for frontend-only Pages deployment
 
 deploy-worker: ## Deploy ONLY backend (API)
 	@echo "$(YELLOW)⚠️  Deploying backend to 'tenant-api'...$(NC)"
 	@npm run build:shared
 	@npm run build:functions || echo "$(YELLOW)Functions check skipped$(NC)"
-	npx wrangler deploy
-	@echo "$(GREEN)✓ Backend deployment complete (Functions only)$(NC)"
+	@npx wrangler deploy --name tenant-api
+	@echo "$(GREEN)✓ Backend deployment complete$(NC)"
 
-deploy-pages-worker: ## Deploy BOTH separately (Backend first, then Frontend)
-	@echo "$(YELLOW)⚠️  Deploying full stack...$(NC)"
-	@make deploy-worker
-	@make deploy-web
+deploy-pages-worker: deploy-worker deploy-web ## Deploy BOTH separately (Backend first, then Frontend)
 	@echo "$(GREEN)✓ Full stack deployment complete$(NC)"
 
 deploy-prod: ## Deploy to production (with verification)

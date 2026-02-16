@@ -1,16 +1,52 @@
 name = "tenant-api"
-pages_build_output_dir = "web/dist"
-compatibility_date = "2026-02-07"
+main = "worker/index.ts"
+compatibility_date = "2026-02-16"
 compatibility_flags = ["nodejs_compat"]
 
-# Pages Functions configuration (implicit)
-# No need for [build] or [main] as Pages handles this automatically
+account_id = "df78ac02dad5500795c67541353ed776"
 
-# Environment configurations (Pages supports 'preview' and 'production')
+workers_dev = false
 
-[env.production]
-name = "tenant-api"
-# Vars can be set in dashboard or here if not sensitive
+########################################
+# ROUTING (Production Domain)
+########################################
 
-# Routes are typically managed in dashboard or via custom domains, 
-# but can be defined if using Workers Custom Domains
+[[routes]]
+pattern = "api.tenant.onurdrsn.com.tr/*"
+zone_name = "onurdrsn.com.tr"
+
+########################################
+# NON-SECRET ENV VARS
+########################################
+
+[vars]
+NODE_ENV = "production"
+JWT_EXPIRES_IN = "7d"
+APP_URL = "https://tenant.onurdrsn.com.tr"
+FROM_EMAIL = "notifications@onurdrsn.com.tr"
+WRANGLER_SEND_METRICS = "true"
+
+########################################
+# CRON JOBS
+########################################
+
+[triggers]
+crons = ["0 */6 * * *"] # cleanup every 6 hours
+
+########################################
+# OBSERVABILITY
+########################################
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+persist = true
+invocation_logs = true
+
+[observability.traces]
+enabled = false
+persist = false
+head_sampling_rate = 1
