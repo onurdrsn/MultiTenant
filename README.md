@@ -5,12 +5,14 @@ Modern, Cloudflare Workers-based project management platform with React frontend
 ## 🚀 Tech Stack
 
 ### Backend
+
 - **Runtime:** Cloudflare Workers
 - **Database:** PostgreSQL via @neondatabase/serverless
 - **Auth:** Web Crypto API (JWT + SHA-256)
 - **Language:** TypeScript
 
 ### Frontend
+
 - **Framework:** React 19 + TypeScript
 - **Build Tool:** Vite 7
 - **Styling:** Tailwind CSS v4
@@ -20,7 +22,7 @@ Modern, Cloudflare Workers-based project management platform with React frontend
 
 ## 📁 Project Structure
 
-```
+```text
 MultiTenant/
 ├── functions/          # Cloudflare Pages Functions (Backend API)
 │   ├── api/
@@ -42,6 +44,7 @@ MultiTenant/
 ## 🛠️ Development Setup
 
 ### Prerequisites
+
 - Node.js 18+
 - PostgreSQL database
 - npm or yarn
@@ -94,12 +97,14 @@ npm run dev
 #### Option 2: Run Separately
 
 **Backend only:**
+
 ```bash
 npm run dev
 # Runs on http://localhost:8788
 ```
 
 **Frontend only:**
+
 ```bash
 cd web
 npm run dev
@@ -108,12 +113,13 @@ npm run dev
 
 ### 5. Access Application
 
-- **Frontend:** http://localhost:5173
-- **Backend API:** http://localhost:8788/api
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **Backend API:** [http://localhost:8788/api](http://localhost:8788/api)
 
 ## 🔐 Authentication
 
 ### Register
+
 ```bash
 POST http://localhost:8788/api/auth/register
 Content-Type: application/json
@@ -129,6 +135,7 @@ Content-Type: application/json
 ```
 
 ### Login
+
 ```bash
 POST http://localhost:8788/api/auth/login
 Content-Type: application/json
@@ -140,6 +147,7 @@ Content-Type: application/json
 ```
 
 ### Get User Info
+
 ```bash
 GET http://localhost:8788/api/auth/me
 Authorization: Bearer YOUR_JWT_TOKEN
@@ -157,6 +165,7 @@ All components use **pure Tailwind CSS** - zero custom CSS:
 ## 📦 Build for Production
 
 ### Frontend Build
+
 ```bash
 cd web
 npm run build
@@ -164,6 +173,7 @@ npm run build
 ```
 
 ### Backend Build
+
 ```bash
 npm run build:shared
 # Compiles TypeScript in shared/
@@ -186,11 +196,13 @@ npx wrangler pages deploy web/dist
 ## 🔧 Available Scripts
 
 ### Root Level
+
 - `npm run dev` - Start backend dev server
 - `npm run build:shared` - Build shared package
 - `npm run build:all` - Build all packages
 
 ### Web Directory (cd web)
+
 - `npm run dev` - Start frontend dev server
 - `npm run build` - Build production bundle
 - `npm run preview` - Preview production build
@@ -199,6 +211,7 @@ npx wrangler pages deploy web/dist
 ## 🗄️ Database Schema
 
 Key tables:
+
 - `users` - User accounts
 - `tenants` - Organizations
 - `user_tenants` - User-organization relationships

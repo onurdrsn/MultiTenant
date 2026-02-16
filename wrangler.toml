@@ -1,4 +1,35 @@
-name = "tenant-task-saas"
+name = "tenant-api"
+main = "functions/index.ts"
 compatibility_date = "2026-02-07"
 compatibility_flags = ["nodejs_compat"]
+
+# Monorepo build configuration
+[build]
+command = "npm run build:all"
+cwd = "."
+watch_paths = ["functions/**/*.ts", "shared/src/**/*.ts"]
+
+[build.upload]
+main = "functions"
+
+# Development configuration
+[env.development]
+name = "tenant-task-saas-dev"
+
+[[env.development.routes]]
+pattern = "*.api.tenant.onurdrsn.com.tr/*"
+zone_name = "api.tenant.onurdrsn.com.tr"
+
+# Production configuration
+[env.production]
+name = "tenant-task-saas-prod"
+
+[[env.production.routes]]
+pattern = "tenant.onurdrsn.com.tr/*"
+zone_pattern = "onurdrsn.com.tr/*"
+
+# Pages configuration for frontend
+[pages_build_configuration]
+build_caching = true
+root_dir = "web/dist"
 

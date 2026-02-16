@@ -1,0 +1,46 @@
+{
+  "buildSteps": [
+    {
+      "name": "Clean build artifacts",
+      "command": "rm -rf shared/dist web/dist .wrangler",
+      "type": "cleanup"
+    },
+    {
+      "name": "Install dependencies",
+      "command": "npm ci",
+      "type": "setup"
+    },
+    {
+      "name": "Build shared package",
+      "command": "npm run build:shared",
+      "type": "build",
+      "workdir": "."
+    },
+    {
+      "name": "Build frontend",
+      "command": "npm run build:web",
+      "type": "build",
+      "workdir": "."
+    },
+    {
+      "name": "Verify builds",
+      "command": "test -d shared/dist && test -d web/dist",
+      "type": "verify"
+    }
+  ],
+  "environment": {
+    "development": {
+      "NODE_ENV": "development",
+      "DEBUG": "true"
+    },
+    "production": {
+      "NODE_ENV": "production",
+      "DEBUG": "false"
+    }
+  },
+  "outputs": {
+    "functions": "./functions",
+    "shared": "./shared/dist",
+    "web": "./web/dist"
+  }
+}

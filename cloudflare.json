@@ -1,0 +1,126 @@
+{
+  "projectName": "tenant-task-saas",
+  "description": "Multi-tenant ERP Task/Project Management SaaS",
+  "buildConfig": {
+    "baseCommand": "npm ci",
+    "buildCommand": "npm run build:all",
+    "deployCommand": "wrangler pages deploy web/dist",
+    "rootDirectory": ".",
+    "outputDirectory": "web/dist",
+    "nodeVersion": "22.16.0"
+  },
+  "environments": {
+    "production": {
+      "branch": "main",
+      "buildConfig": {
+        "buildCommand": "npm run build:verify"
+      },
+      "routes": [
+        {
+          "pattern": "app.yourdomain.com/*",
+          "zone_pattern": "yourdomain.com/*"
+        }
+      ]
+    },
+    "staging": {
+      "branch": "develop",
+      "buildConfig": {
+        "buildCommand": "npm run build:all"
+      },
+      "routes": [
+        {
+          "pattern": "staging.yourdomain.com/*",
+          "zone_pattern": "yourdomain.com/*"
+        }
+      ]
+    },
+    "development": {
+      "buildConfig": {
+        "buildCommand": "echo 'Development mode - no build required'"
+      }
+    }
+  },
+  "settings": {
+    "caching": {
+      "enabled": true,
+      "defaultTTL": 3600,
+      "bypassCache": false
+    },
+    "security": {
+      "requireSecureConnection": true,
+      "minimumTLSVersion": "1.2",
+      "allowedIPs": []
+    },
+    "headers": {
+      "securityHeaders": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "X-XSS-Protection": "1; mode=block",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
+      },
+      "corsHeaders": {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      }
+    }
+  },
+  "monitoring": {
+    "analytics": {
+      "enabled": true,
+      "trackingLevel": "advanced"
+    },
+    "alerts": {
+      "errorRate": {
+        "threshold": 5,
+        "window": 300,
+        "enabled": true
+      },
+      "slowResponse": {
+        "threshold": 2000,
+        "enabled": true
+      }
+    }
+  },
+  "buildSteps": [
+    {
+      "name": "Install Dependencies",
+      "command": "npm ci"
+    },
+    {
+      "name": "Build Shared Package",
+      "command": "npm run build:shared"
+    },
+    {
+      "name": "Build Web Frontend",
+      "command": "npm run build:web"
+    },
+    {
+      "name": "Verify Outputs",
+      "command": "test -d shared/dist && test -d web/dist || exit 1"
+    },
+    {
+      "name": "Type Check",
+      "command": "npm run test:types"
+    }
+  ],
+  "environmentVariables": {
+    "production": [
+      "DATABASE_URL",
+      "JWT_SECRET",
+      "JWT_EXPIRES_IN",
+      "NODE_ENV=production"
+    ],
+    "staging": [
+      "DATABASE_URL",
+      "JWT_SECRET",
+      "JWT_EXPIRES_IN",
+      "NODE_ENV=staging",
+      "DEBUG=false"
+    ],
+    "development": [
+      "NODE_ENV=development",
+      "DEBUG=true"
+    ]
+  }
+}

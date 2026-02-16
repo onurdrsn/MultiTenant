@@ -1,0 +1,89 @@
+# Multi-tenant SaaS - Example Environment Variables
+# Kullanım: Dosyayı .dev.vars olarak kopyalayın ve değerleri düzenleyin
+
+# ============================================
+# Database Configuration
+# ============================================
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+
+# PostgreSQL Connection Pool Settings (opsiyonel)
+DB_POOL_MAX=20
+DB_TIMEOUT=5000
+
+# ============================================
+# Authentication (JWT)
+# ============================================
+# 32 karakter minimum uzunlukta güvenli bir key oluşturun:
+# node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_SECRET=your-super-secret-key-min-32-chars-here-change-this
+
+# Token expiration (7d = 7 days, 24h = 24 hours)
+JWT_EXPIRES_IN=7d
+
+# ============================================
+# Environment
+# ============================================
+NODE_ENV=development
+DEBUG=true
+
+# ============================================
+# API Configuration
+# ============================================
+# Backend API URL (development)
+API_BASE_URL=http://localhost:8788
+
+# CORS origins (geliştirme için)
+CORS_ORIGINS=http://localhost:5173,http://localhost:8788
+
+# ============================================
+# Email Configuration (optional)
+# ============================================
+# SMTP veya ses spesifik ayarları
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+MAIL_FROM=noreply@yourdomain.com
+
+# ============================================
+# Cloudflare Configuration
+# ============================================
+# Eğer Cloudflare R2 veya D1 kullanıyorsanız
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_ZONE_ID=
+
+# ============================================
+# Feature Flags
+# ============================================
+FEATURE_TWO_FACTOR_AUTH=true
+FEATURE_OAUTH=false
+FEATURE_SSO=false
+
+# ============================================
+# Monitoring & Logging
+# ============================================
+LOG_LEVEL=debug
+ENABLE_ANALYTICS=true
+SENTRY_DSN=
+
+# ============================================
+# Development
+# ============================================
+# Port ayarları (development)
+VITE_PORT=5173
+WORKERS_PORT=8788
+
+# ============================================
+# Security Headers
+# ============================================
+ENABLE_CORS=true
+ENABLE_SECURITY_HEADERS=true
+
+# ============================================
+# NOTE: Production environment variables
+# ============================================
+# Production için Cloudflare Dashboard veya wrangler CLI kullanın:
+# npx wrangler pages secret put DATABASE_URL
+# npx wrangler pages secret put JWT_SECRET
+# np wrangler pages secret put JWT_EXPIRES_IN

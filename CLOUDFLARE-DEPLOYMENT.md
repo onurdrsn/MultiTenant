@@ -1,346 +1,579 @@
-# Cloudflare Pages Deployment Guide
+# Cloudflare Monorepo Deployment Guide
 
-Complete guide for deploying the Multi-Tenant Project Management System to Cloudflare Pages.
+Complete guide for deploying the Multi-Tenant Project Management System (Monorepo) to Cloudflare Pages and Workers.
 
 ## 📋 Prerequisites
 
 - Cloudflare account
 - PostgreSQL database (Neon, Supabase, or any provider)
 - GitHub repository (for automatic deployments)
-
-## 🚀 Quick Deploy
-
-### Method 1: Wrangler CLI (Recommended)
-
-```bash
-# 1. Install Wrangler globally (if not already)
-npm install -g wrangler
-
-# 2. Login to Cloudflare
-npx wrangler login
-
-# 3. Build frontend
-cd web
-npm run build
-
-# 4. Deploy
-cd ..
-npx wrangler pages deploy web/dist --project-name=multitenant-pm
-
-# 5. Set environment variables
-npx wrangler pages secret put DATABASE_URL
-npx wrangler pages secret put JWT_SECRET
-npx wrangler pages secret put JWT_EXPIRES_IN
-```
-
-### Method 2: Cloudflare Dashboard
-
-1. **Connect Repository**
-   - Go to [Cloudflare Dashboard](https://dash.cloudflare.com)
-   - Navigate to Pages
-   - Click "Create a project"
-   - Connect your GitHub repository
-
-2. **Configure Build Settings**
-   ```
-   Framework preset: Vite
-   Build command: cd web && npm run build
-   Build output directory: web/dist
-   Root directory: (leave empty)
-   ```
-
-3. **Environment Variables**
-   
-   Add in Pages project → Settings → Environment variables:
-   
-   **Production:**
-   ```
-   DATABASE_URL=postgresql://user:pass@host:5432/dbname
-   JWT_SECRET=your-production-secret-key-min-32-chars
-   JWT_EXPIRES_IN=7d
-   NODE_ENV=production
-   ```
-
-4. **Deploy**
-   - Save configuration
-   - Trigger deployment
-   - Wait for build to complete
-
-## 🗄️ Database Setup
-
-### Option 1: Neon (Recommended for Cloudflare)
-
-1. Create account at [neon.tech](https://neon.tech)
-2. Create new project
-3. Copy connection string
-4. Use in `DATABASE_URL` environment variable
-
-### Option 2: Supabase
-
-1. Create project at [supabase.com](https://supabase.com)
-2. Go to Settings → Database
-3. Copy "Connection string" (Pooler mode)
-4. Use in `DATABASE_URL`
-
-### Option 3: Your Own PostgreSQL
-
-Ensure your database:
-- Is accessible via HTTP/HTTPS (for Cloudflare Workers)
-- Uses connection pooling
-- Has SSL enabled
-
-## 📝 Database Migration
-
-Run SQL migrations before deploying:
-
-```sql
--- Create tables (see shared/domain/models for full schema)
-
-CREATE TABLE users (
-    id UUID PRIMARY KEY,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    first_name VARCHAR(100),
-    last_name VARCHAR(100),
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE tenants (
-    id UUID PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    slug VARCHAR(100) UNIQUE NOT NULL,
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- ... (add remaining tables)
-```
-
-## 🔐 Security Configuration
-
-### JWT Secret Generation
-
-```bash
-# Generate a secure random secret
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Use the output as your `JWT_SECRET`.
-
-### Environment Variable Security
-
-- **Never commit** `.dev.vars` or `.env` files
-- Use Cloudflare Dashboard or Wrangler CLI to set secrets
-- Rotate secrets regularly
-- Use different secrets for staging/production
-
-## 🌍 Custom Domain
-
-1. **Add Domain in Cloudflare Pages**
-   - Pages project → Custom domains
-   - Click "Set up a custom domain"
-   - Enter your domain (e.g., `app.yourdomain.com`)
-
-2. **DNS Configuration**
-   - Cloudflare will provide a CNAME record
-   - Add it to your DNS settings
-   - Wait for DNS propagation (~5 minutes)
-
-3. **SSL/TLS**
-   - Automatic with Cloudflare
-   - Certificate provisioned automatically
-   - Force HTTPS enabled by default
-
-## 🔧 Advanced Configuration
-
-### Custom Build Command
-
-If you need custom build steps, update `wrangler.toml`:
-
-```toml
-[build]
-command = "npm run build:all"
-```
-
-### Node.js Compatibility
-
-Already configured in `wrangler.toml`:
-
-```toml
-compatibility_flags = ["nodejs_compat"]
-```
-
-### Functions Configuration
-
-Functions are auto-detected from `functions/` directory. No additional config needed.
-
-## 🚦 Deployment Workflow
-
-### Automatic Deployments (GitHub)
-
-Every push to `main` branch triggers:
-1. Cloudflare pulls latest code
-2. Runs build command
-3. Deploys to production
-4. Updates live URL
-
-### Preview Deployments
-
-Every PR creates a preview deployment:
-- Unique URL per PR
-- Test before merging
-- Auto-cleanup when PR closed
-
-### Manual Deployments
-
-```bash
-# Deploy specific branch
-npx wrangler pages deploy web/dist --branch=staging
-
-# Deploy with custom project name
-npx wrangler pages deploy web/dist --project-name=my-app
-```
-
-## 🐛 Troubleshooting
-
-### Build Fails
-
-**Check:**
-- Node.js version (use 18+)
-- All dependencies installed
-- Build command is correct
-
-**Fix:**
-```bash
-# Clear cache and rebuild
-rm -rf node_modules web/node_modules
-npm install
-cd web && npm install && npm run build
-```
-
-### Database Connection Issues
-
-**Verify:**
-- `DATABASE_URL` is correctly formatted
-- Database allows connections from Cloudflare IPs
-- SSL is enabled if required
-
-**Test locally:**
-```bash
-# Add to .dev.vars
-DATABASE_URL=your-connection-string
-
-# Run dev server
-npm run dev
-```
-
-### Environment Variables Not Working
-
-**Solutions:**
-1. Use `npx wrangler pages secret put` for secrets
-2. Restart deployment after adding variables
-3. Check variable names match exactly
-
-### Functions Not Working
-
-**Check:**
-- Functions are in `functions/` directory
-- File structure matches API routes
-- No syntax errors in TypeScript
-
-## 📊 Monitoring
-
-### Cloudflare Analytics
-
-- Pages dashboard shows:
-  - Request count
-  - Bandwidth usage
-  - Error rates
-  - Cache hit ratio
-
-### Logs
-
-```bash
-# View real-time logs
-npx wrangler pages deployment tail
-
-# Filter by status
-npx wrangler pages deployment tail --status=error
-```
-
-### Performance
-
-Monitor in Cloudflare Dashboard:
-- Time to First Byte (TTFB)
-- Core Web Vitals
-- Geographic performance
-
-## 💰 Pricing
-
-**Cloudflare Pages:**
-- Free tier: Unlimited requests
-- Paid plan: $20/month for advanced features
-
-**Database (Neon):**
-- Free tier: 0.5GB storage
-- Pro: Starting at $19/month
-
-## 🔄 CI/CD Integration
-
-### GitHub Actions Example
-
-```yaml
-name: Deploy to Cloudflare Pages
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
-        with:
-          node-version: 18
-      
-      - name: Install dependencies
-        run: npm install
-      
-      - name: Build
-        run: cd web && npm run build
-      
-      - name: Deploy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          command: pages deploy web/dist --project-name=multitenant-pm
-```
-
-## 📞 Support
-
-- **Cloudflare Docs:** https://developers.cloudflare.com/pages
-- **Community:** https://community.cloudflare.com
-- **Discord:** Cloudflare Developers
-
-## ✅ Deployment Checklist
-
-- [ ] Database created and accessible
-- [ ] SQL migrations executed
-- [ ] Environment variables set
-- [ ] Frontend builds successfully
-- [ ] Custom domain configured (optional)
-- [ ] SSL certificate active
-- [ ] Test all API endpoints
-- [ ] Monitor logs for errors
-- [ ] Set up automatic deployments
-- [ ] Configure preview deployments
+- Node.js 22+ installed locally
+- npm 10+ installed locally
 
 ---
 
-**Deploy Time:** ~5 minutes  
-**First deployment:** ~10 minutes (includes setup)
+## 🎯 Deployment Options
 
-For local development, see [README.md](./README.md).
+İki farklı kurulum yöntemi mevcuttur:
+
+1. **Pages + Worker Birlikte (Recommended)** - Tek proje, her şey Pages altında
+2. **Pages ve Worker Ayrı** - İki ayrı Cloudflare projesi
+
+---
+
+## ✅ Option 1: Pages + Worker Birlikte (Recommended)
+
+Hem frontend hem API tüm adımlarını tek Cloudflare Pages project'inde çalıştırılır.
+
+### Avantajları
+
+- ✅ Basit kurulum, tek deployment pipeline
+- ✅ Düşük maliyet (her şey Pages'te)
+- ✅ Hızlı deploy işlemi
+- ✅ Kolay yönetim ve monitoring
+- ✅ Otomatik skalasyon
+
+### Dezavantajları
+
+- ❌ Frontend ve API'nın ayrı skalasyon imkanı yok
+- ❌ Büyük scale projeler için uygun değil
+
+### 📋 Kurulum Adımları
+
+#### Step 1: Yerel Hazırlık
+
+```bash
+# Repository klonla
+git clone <your-repo-url>
+cd tenant-task-saas
+
+# Tüm dependencies yükle
+npm run install:all
+
+# Environment ayarla
+cp .dev.vars.example .dev.vars
+
+# .dev.vars dosyasını düzenle
+nano .dev.vars
+# DATABASE_URL, JWT_SECRET vb. ekle
+
+# Database migrations çalıştır
+npm run db:migrate
+
+# Tüm paketleri derle
+npm run build:all
+
+# Build'i doğrula
+npm run verify-build
+```
+
+#### Step 2: Cloudflare Dashboard'da Proje Oluştur
+
+1. [Cloudflare Dashboard](https://dash.cloudflare.com) aç
+2. **Pages** → **Create a project** → **Connect to Git**
+3. GitHub repository'ni seç
+4. **Build settings** yapılandır:
+
+```text
+Framework preset: None (custom)
+Build command: npm ci && npm run build:all
+Build output directory: web/dist
+Root directory: .
+```
+
+5. **Save and Deploy** tıkla
+
+#### Step 3: Environment Variables Ekle
+
+Cloudflare Pages project settings'de:
+
+1. **Settings** → **Environment variables**
+2. Aşağıdaki değişkenleri ekle:
+
+| Variable | Value | Environment |
+| -------- | ----- | ----------- |
+| DATABASE_URL | `postgresql://...` | Production |
+| JWT_SECRET | `your-secret-key` | Production |
+| JWT_EXPIRES_IN | `7d` | Production |
+| NODE_ENV | `production` | Production |
+| APP_URL | `your-url` | Production |
+| FROM_EMAIL | `resend custom domail your mail` | Production |
+| RESEND_API_KEY | `resend.com api key` | Production |
+
+3. **Save** tıkla
+
+#### Step 4: Secrets Ekle (Wrangler CLI ile)
+
+```bash
+# Cloudflare'e giriş yap
+npx wrangler login
+
+# Pages project adını belirt
+npx wrangler pages secret put DATABASE_URL --project-name=tenant-task-saas
+
+npx wrangler pages secret put JWT_SECRET --project-name=tenant-task-saas
+
+npx wrangler pages secret put JWT_EXPIRES_IN --project-name=tenant-task-saas
+```
+
+İstenecek değerleri gir.
+
+#### Step 5: Custom Domain Ekle (Opsiyonel)
+
+1. Pages project → **Custom domains**
+2. **Set up a custom domain**
+3. Domainini gir (ör. `app.yourdomain.com`)
+4. DNS configuration talimatlarını takip et
+
+#### Step 6: Test Et
+
+```bash
+# Live URL'yi test et
+curl https://your-project.pages.dev/api/health
+
+# API endpoint'lerini test et
+curl -X POST https://your-project.pages.dev/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"password"}'
+```
+
+---
+
+## 🔀 Option 2: Pages ve Worker Ayrı (Advanced)
+
+Frontend ve API'nın iki ayrı Cloudflare project'inde olması. Bağımsız skalasyon ve yönetim imkanı.
+
+### Avantajları
+
+- ✅ Frontend ve API bağımsız skalasyon
+- ✅ Ayrı ayrı deploy edilebilir
+- ✅ Büyük scale projeler için uygun
+- ✅ Daha iyi performans kontrolü
+
+### Dezavantajları
+
+- ❌ Daha kompleks kurulum
+- ❌ İki ayrı project yönetimi
+- ❌ CI/CD pipeline'ı daha karmaşık
+- ❌ Biraz daha yüksek maliyet
+
+### 📋 Kurulum Adımları
+
+#### Step 1: Yerel Hazırlık
+
+```bash
+# Repository klonla
+git clone github.com/onurdrsn/MultiTenant
+cd MultiTenant
+
+# Tüm dependencies yükle
+npm run install:all
+
+# Environment ayarla
+cp .dev.vars.example .dev.vars
+nano .dev.vars
+
+# Derle
+npm run build:all
+
+# Doğrula
+npm run verify-build
+```
+
+#### Step 2: PROJECT A - Cloudflare Pages (Frontend)
+
+##### 2.1. Dashboard'da Pages Projesi Oluştur
+
+1. [Cloudflare Dashboard](https://dash.cloudflare.com) aç
+2. **Pages** → **Create a project** → **Connect to Git**
+3. GitHub repository'ni seç
+4. **Build settings:**
+
+```text
+Framework preset: None (custom)
+Build command: npm ci && npm run build:web
+Build output directory: web/dist
+Root directory: .
+```
+
+5. Project adı: `tenant-task-saas-pages`
+6. **Save and Deploy**
+
+##### 2.2. Pages Environment Variables
+
+1. **Settings** → **Environment variables**
+2. Frontend için değişkenler:
+
+```text
+VITE_API_URL = https://api.yourdomain.com
+NODE_ENV = production
+```
+
+3. **Save**
+
+#### Step 3: PROJECT B - Cloudflare Workers (Backend API)
+
+##### 3.1. Wrangler ile Workers Project Oluştur
+
+```bash
+# Wrangler'i yükle (global)
+npm install -g wrangler
+
+# Cloudflare'e giriş yap
+wrangler login
+
+# Workers project oluştur
+wrangler publish --name tenant-task-saas-api
+```
+
+##### 3.2. wrangler-workers.toml Oluştur
+
+Proje root'unda dosya oluştur:
+
+```toml
+name = "tenant-task-saas-api"
+main = "functions/index.ts"
+compatibility_date = "2026-02-07"
+compatibility_flags = ["nodejs_compat"]
+
+[build]
+command = "npm ci && npm run build:functions"
+cwd = "."
+
+[env.production]
+name = "tenant-task-saas-api-prod"
+
+[[env.production.routes]]
+pattern = "api.yourdomain.com/*"
+zone_pattern = "yourdomain.com/*"
+
+[env.staging]
+name = "tenant-task-saas-api-staging"
+
+[[env.staging.routes]]
+pattern = "api-staging.yourdomain.com/*"
+zone_pattern = "yourdomain.com/*"
+```
+
+##### 3.3. Workers Build Script Ekle
+
+`package.json`'a ekle:
+
+```json
+"scripts": {
+  "build:functions": "tsc --project functions/tsconfig.json",
+  "deploy:workers": "wrangler deploy --config wrangler-workers.toml",
+  "deploy:workers-prod": "wrangler deploy --config wrangler-workers.toml --env production"
+}
+```
+
+##### 3.4. Workers Secrets Ekle
+
+```bash
+# Production
+npx wrangler secret put DATABASE_URL --env production
+
+npx wrangler secret put JWT_SECRET --env production
+
+npx wrangler secret put JWT_EXPIRES_IN --env production
+
+# Staging (opsiyonel)
+npx wrangler secret put DATABASE_URL --env staging
+npx wrangler secret put JWT_SECRET --env staging
+npx wrangler secret put JWT_EXPIRES_IN --env staging
+```
+
+##### 3.5. Workers Deploy Et
+
+```bash
+# Staging'e deploy
+wrangler deploy --config wrangler-workers.toml --env staging
+
+# Production'a deploy
+wrangler deploy --config wrangler-workers.toml --env production
+```
+
+#### Step 4: DNS Configuration
+
+API domain'ini Cloudflare Workers'a işaret et:
+
+1. DNS ayarları / CNAME records:
+
+```text
+api.yourdomain.com → tenant-task-saas-api.yourdomain.workers.dev
+```
+
+2. Cloudflare'de configure et
+
+#### Step 5: CI/CD - GitHub Actions Güncelle
+
+`.github/workflows/deploy.yml` güncelle:
+
+```yaml
+name: Deploy Pages + Workers
+
+on:
+  push:
+    branches: [main, develop]
+
+jobs:
+  deploy-pages:
+    name: Deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web
+        run: npm run build:web
+
+      - name: Deploy Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          command: pages deploy web/dist --project-name=tenant-task-saas-pages
+
+  deploy-workers:
+    name: Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+    needs: deploy-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build functions
+        run: npm run build:functions
+
+      - name: Deploy Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler-workers.toml --env=production
+          secrets: |
+            DATABASE_URL
+            JWT_SECRET
+            JWT_EXPIRES_IN
+```
+
+#### Step 6: Frontend konfigürasyon
+
+`web/vite.config.ts` güncelleştir:
+
+```typescript
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_URL || 'http://localhost:8788',
+        changeOrigin: true,
+      }
+    }
+  }
+})
+```
+
+`web/.env.production` oluştur:
+
+```
+VITE_API_URL=https://api.yourdomain.com
+```
+
+#### Step 7: Test Et
+
+```bash
+# Pages frontend test
+curl https://tenant-task-saas-pages.pages.dev
+
+# Workers API test
+curl https://api.yourdomain.com/api/health
+
+# Full test
+curl -X POST https://api.yourdomain.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"password"}'
+```
+
+---
+
+## 📊 Karşılaştırma
+
+| Feature | Option 1 (Pages Only) | Option 2 (Pages + Workers) |
+|---------|----------------------|--------------------------|
+| Kurulum Zorluğu | Kolay ⭐ | Orta ⭐⭐⭐ |
+| Deploy Hızı | Hızlı ⭐⭐⭐ | Orta ⭐⭐ |
+| Maliyet | Düşük ⭐⭐⭐ | Orta ⭐⭐ |
+| Frontend Skalasyon | Sınırlı | İyi ⭐⭐⭐ |
+| API Skalasyon | Sınırlı | İyi ⭐⭐⭐ |
+| Monitoring | Basit ⭐⭐ | İyi ⭐⭐⭐ |
+
+---
+
+## 🔐 Güvenlik En İyi Uygulamaları
+
+### Secrets Yönetimi
+
+- **Asla commitleme:** `.dev.vars`, `.env` dosyaları
+- **GitHub Secrets kullan:** Sensitive values için
+- **Cloudflare Dashboard:** Production secrets için
+- **Rotate Secrets:** Düzenli olarak
+- **Environment ayrımı:** Dev, staging, production
+
+### Environment Variables
+
+**Local Development (.dev.vars):**
+```
+DATABASE_URL=postgresql://localhost/testdb
+JWT_SECRET=dev-secret-key-min-32-chars-here
+JWT_EXPIRES_IN=7d
+NODE_ENV=development
+VITE_API_URL=http://localhost:8788
+RESEND_API_KEY=re_123456789
+FROM_EMAIL=onboarding@resend.com
+APP_URL=http://localhost:5173
+
+```
+
+**Production:**
+```
+DATABASE_URL=postgresql://prod-host/proddb
+JWT_SECRET=<production-secret-from-vault>
+JWT_EXPIRES_IN=7d
+NODE_ENV=production
+VITE_API_URL=https://api.yourdomain.com
+RESEND_API_KEY=re_123456789
+FROM_EMAIL=no-reply@yourdomain.com
+APP_URL=https://yourdomain.com
+
+```
+
+---
+
+## 🗄️ Database Setup
+
+### Neon (Recommended for Cloudflare)
+
+1. [neon.tech](https://neon.tech) hesap oluştur
+2. Yeni project oluştur
+3. Connection string kopyala (PooledMode)
+4. `DATABASE_URL` olarak ekle
+
+### Running Migrations
+
+```bash
+# Local'de test etmek için
+npm run db:migrate
+
+# Production'a gitmeden önce
+npm run db:reset  # Veya kendi migration script'iniz
+```
+
+---
+
+## 🔐 JWT Secret Generation
+
+```bash
+# Güvenli random secret oluştur (32+ karakter)
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Output'u `JWT_SECRET` olarak kullan.
+
+---
+
+## 📊 Monitoring & Troubleshooting
+
+### Build Hataları
+
+**Kontrol Et:**
+
+- Node.js 22+ yüklü mü?
+- Dependencies yüklü mü? (`npm ci`)
+- Build command doğru mu?
+
+**Çöz:**
+
+```bash
+# Cache temizle
+npm run clean
+npm run install:all
+npm run build:all
+npm run verify-build
+```
+
+### Database Connection Hatası
+
+**Kontrol Et:**
+
+- `DATABASE_URL` formatı doğru mu?
+- Database'ye erişim var mı?
+- SSL enabled mi?
+
+**Test Et:**
+
+```bash
+# Local'de test
+cat .dev.vars | grep DATABASE_URL
+npm run db:migrate
+```
+
+### Environment Variables Çalışmıyor
+
+**Çöz:**
+
+1. Secrets Dashboard'da mı ekli?
+2. Variable names doğru mu?
+3. Deployment restart ettiniz mi?
+
+```bash
+# Secrets kontrol et
+npx wrangler pages secret list --project-name=tenant-task-saas
+```
+
+---
+
+## 📞 Yardım Kaynakları
+
+- [Cloudflare Pages Docs](https://developers.cloudflare.com/pages)
+- [Cloudflare Workers Docs](https://developers.cloudflare.com/workers)
+- [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler)
+- [GitHub Actions](https://docs.github.com/en/actions)
+
+---
+
+## ✅ Pre-Deployment Kontrol Listesi
+
+- [ ] Database hazır ve migrate'lenmiş
+- [ ] Environment variables tanımlı
+- [ ] `.dev.vars` gitignore'da
+- [ ] Build local'de başarılı
+- [ ] Tests geçti
+- [ ] Type checking clean
+- [ ] Linting clean
+- [ ] Production URL hazır
+- [ ] DNS records hazır
+- [ ] SSL sertifikası aktif
+- [ ] Analytics enabled
+- [ ] Backups konfigüre edilmiş
+
+---
+
+**İletişim:** Sorularınız için [GitHub Issues](https://github.com) açın.
+
+**Son Güncelleme:** February 16, 2026
