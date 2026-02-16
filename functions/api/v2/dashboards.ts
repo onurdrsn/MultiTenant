@@ -1,4 +1,3 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { query } from '../../db';
 import { verifyToken } from '../../auth-utils';
 import { DashboardService } from '../../services/DashboardService';
@@ -8,7 +7,7 @@ interface Env {
     JWT_SECRET: string;
 }
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+export const onRequest = async (context: any) => {
     const { request, env } = context;
     const url = new URL(request.url);
     const method = request.method;

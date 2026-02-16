@@ -4,10 +4,8 @@
         "module": "ESNext",
         "moduleResolution": "bundler",
         "lib": [
-            "ES2020"
-        ],
-        "types": [
-            "@cloudflare/workers-types"
+            "ES2020",
+            "WebWorker"
         ],
         "jsx": "react",
         "strict": true,

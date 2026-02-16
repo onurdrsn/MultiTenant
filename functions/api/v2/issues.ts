@@ -1,15 +1,14 @@
-import { PagesFunction } from '@cloudflare/workers-types';
 import { query } from '../../db';
 import { verifyToken } from '../../auth-utils';
 import { WorkflowEngine } from '../../domain/workflows/WorkflowEngine';
-// import { CustomFieldValidator } from '../../domain/customfields/CustomFieldValidator';
+import { CustomFieldValidator } from '../../domain/customfields/CustomFieldValidator';
 
 interface Env {
     DATABASE_URL: string;
     JWT_SECRET: string;
 }
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+export const onRequest = async (context: any) => {
     const { request, env } = context;
     const url = new URL(request.url);
     const method = request.method;
