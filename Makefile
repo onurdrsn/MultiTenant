@@ -121,7 +121,7 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 deploy-web: ## Deploy ONLY frontend (Pages)
 	@echo "$(YELLOW)⚠️  Deploying frontend to 'tenant-web'...$(NC)"
 	@npm run build:web
-	@npx wrangler pages deploy $(WEB_DIR)/dist --config $(PAGES_CONFIG)
+	@cd $(WEB_DIR) && npx wrangler pages deploy dist
 	@echo "$(GREEN)✓ Frontend deployment complete$(NC)"
 
 deploy-pages: deploy-web ## Alias for frontend-only Pages deployment

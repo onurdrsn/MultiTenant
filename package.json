@@ -20,7 +20,7 @@
     "build:verify": "npm run build:all && npm run test:types",
     "dev": "wrangler dev --config wrangler.toml --port 8788",
     "deploy:functions": "wrangler deploy --config wrangler.toml",
-    "deploy:web": "wrangler pages deploy web/dist --config web/wrangler.toml",
+    "deploy:web": "cd web && wrangler pages deploy dist",
     "deploy:prod": "npm run build:verify && npm run deploy -- --env=production",
     "lint": "cd web && npm run lint",
     "verify-build": "node scripts/verify-build.js"
