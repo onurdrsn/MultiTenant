@@ -1,5 +1,5 @@
 {
-  "name": "erp-task-saas",
+  "name": "tenant",
   "version": "1.0.0",
   "description": "Production-grade multi-tenant ERP Task/Project Management SaaS",
   "private": true,

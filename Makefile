@@ -42,7 +42,7 @@ build-pages: ## Build frontend (Pages) only
 
 build-worker: ## Build Worker (API functions) only
 	@echo "$(CYAN)Building Worker (API functions)...$(NC)"
-	@npm run build:functions || npm run build:shared
+	@npm run build:shared
 	@echo "$(GREEN)✓ Worker built$(NC)"
 
 build-pages-worker: ## Build both Pages and Worker
