@@ -12,12 +12,15 @@ CREATE TABLE IF NOT EXISTS user_invitations (
     expires_at TIMESTAMP NOT NULL,
     accepted_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NOW(),
     is_deleted BOOLEAN DEFAULT FALSE,
-    
-    CONSTRAINT invitations_status_check CHECK (status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'CANCELLED')),
-    CONSTRAINT invitations_unique_email_tenant UNIQUE (tenant_id, email, is_deleted)
+    CONSTRAINT invitations_status_check CHECK (status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'CANCELLED'))
 );
+
+-- Create partial unique index (only for non-deleted records)
+CREATE UNIQUE INDEX invitations_unique_email_tenant 
+ON user_invitations(tenant_id, email) 
+WHERE is_deleted = FALSE;
 
 -- Index for faster lookups
 CREATE INDEX IF NOT EXISTS idx_invitations_tenant ON user_invitations(tenant_id) WHERE is_deleted = FALSE;

@@ -1,13 +1,11 @@
 import { successResponse, errorResponse, extractToken, verifyToken } from '../../auth-utils';
-import { cancelInvitation } from '../../queries/invitations';
+import { query } from '../../db';
 
-/**
- * POST /api/invitations/:id/cancel
- * Cancel a pending invitation
- */
 export const onRequestPost: PagesFunction<{ DATABASE_URL: string; JWT_SECRET: string }> = async (context) => {
     try {
         const { request, env, params } = context;
+        const invitationId = params.id as string;
+
         const token = extractToken(request);
 
         if (!token) {
@@ -24,22 +22,29 @@ export const onRequestPost: PagesFunction<{ DATABASE_URL: string; JWT_SECRET: st
             return errorResponse('Forbidden', 403);
         }
 
-        const invitationId = params.id as string;
+        // Cancel the invitation
+        const result = await query(
+            env.DATABASE_URL,
+            `UPDATE user_invitations 
+             SET status = 'CANCELLED', updated_at = NOW()
+             WHERE id = $1 
+             AND tenant_id = $2 
+             AND status = 'PENDING'
+             RETURNING *`,
+            [invitationId, user.tenantId]
+        );
 
-        if (!invitationId) {
-            return errorResponse('Invitation ID is required', 400);
+        if (result.rows.length === 0) {
+            return errorResponse('Invitation not found or already processed', 404);
         }
 
-        const success = await cancelInvitation(env.DATABASE_URL, invitationId, user.tenantId);
-
-        if (!success) {
-            return errorResponse('Failed to cancel invitation. It may have already been cancelled or accepted.', 400);
-        }
-
-        return successResponse({ message: 'Invitation cancelled successfully' });
+        return successResponse({
+            message: 'Invitation cancelled successfully',
+            invitation: result.rows[0]
+        });
 
     } catch (error: any) {
-        console.error('Invitation cancellation error:', error);
+        console.error('Cancel invitation error:', error);
         return errorResponse(error.message || 'Internal server error');
     }
 };

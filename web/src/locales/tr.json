@@ -148,7 +148,10 @@
         "manageAccess": "Erişim ve rolleri yönetin",
         "searchUsers": "Kullanıcı ara...",
         "noUsersFound": "Kullanıcı bulunamadı",
-        "noActions": "Kullanıcı bulunamadı"
+        "noActions": "Kullanıcı bulunamadı",
+        "demoteToUser": "Kullanıcıya Düşür",
+        "promoteToAdmin": "Yöneticiye Yükselt",
+        "removeUser": "Kullanıcıyı Sil"
     },
     "modals": {
         "createProjectTitle": "Yeni Proje Oluştur",

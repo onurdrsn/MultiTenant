@@ -133,7 +133,7 @@ export const Admin: React.FC = () => {
         try {
             setCancellingInvite(true);
             const token = localStorage.getItem('token');
-            const response = await fetch(`/api/invitations/${confirmModal.invitationId}/cancel`, {
+            const response = await fetch(`/api/invites/${confirmModal.invitationId}`, {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`

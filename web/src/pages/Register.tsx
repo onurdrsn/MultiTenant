@@ -46,15 +46,15 @@ export const Register: React.FC = () => {
 
             if (data.success) {
                 setInviteData({
-                    tenantId: data.data.tenantId,
+                    tenantId: '', // Not needed for display
                     email: data.data.email,
                     token
                 });
                 setFormData(prev => ({
                     ...prev,
                     email: data.data.email,
-                    organizationName: 'Joining existing organization',
-                    organizationSlug: data.data.tenantId
+                    organizationName: data.data.organizationName || 'Organization',
+                    organizationSlug: '' // Will be filled by backend
                 }));
             } else {
                 setError(data.error || 'Invalid invitation link');

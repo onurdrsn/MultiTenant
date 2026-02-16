@@ -25,7 +25,7 @@ export async function sendEmail(apiKey: string, options: EmailOptions, fromEmail
                 'Authorization': `Bearer ${apiKey}`,
             },
             body: JSON.stringify({
-                from: options.from || fromEmail || 'onboarding@resend.dev',
+                from: options.from || fromEmail || 'onboarding@resend.com',
                 to: options.to,
                 subject: options.subject,
                 html: options.html,
@@ -40,8 +40,118 @@ export async function sendEmail(apiKey: string, options: EmailOptions, fromEmail
 
         return true;
     } catch (error) {
-        console.error('Failed to send email:', error);
-        return false;
+        console.error('Failed to send verification email:', error);
+        throw error;
+    }
+}
+
+/**
+ * Send invitation email to new user
+ */
+export async function sendInvitationEmail(
+    apiKey: string,
+    toEmail: string,
+    inviteToken: string,
+    inviterName: string,
+    organizationName: string,
+    baseUrl: string
+): Promise<void> {
+    const acceptUrl = `${baseUrl}/accept-invite?token=${inviteToken}`;
+
+    const emailData = {
+        from: process.env.FROM_EMAIL || 'onboarding@resend.com',
+        to: toEmail,
+        subject: `You've been invited to join ${organizationName}`,
+        html: `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            </head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
+                <div style="background-color: #667eea; padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+                    <h1 style="color: white; margin: 0; font-size: 28px;">You're Invited! 🎉</h1>
+                </div>
+                
+                <div style="background: #ffffff; padding: 40px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                    <p style="font-size: 16px; margin-bottom: 20px;">Hi there,</p>
+                    
+                    <p style="font-size: 16px; margin-bottom: 20px;">
+                        <strong>${inviterName}</strong> has invited you to join <strong>${organizationName}</strong> on our platform.
+                    </p>
+                    
+                    <p style="font-size: 16px; margin-bottom: 30px;">
+                        Click the button below to accept the invitation and create your account:
+                    </p>
+                    
+                    <div style="text-align: center; margin: 40px 0;">
+                        <a href="${acceptUrl}" 
+                           style="background-color: #667eea; 
+                                  color: white; 
+                                  padding: 16px 40px; 
+                                  text-decoration: none; 
+                                  border-radius: 8px; 
+                                  font-weight: 600;
+                                  font-size: 16px;
+                                  display: inline-block;">
+                            Accept Invitation
+                        </a>
+                    </div>
+                    
+                    <p style="font-size: 14px; color: #666; margin-top: 30px;">
+                        Or copy and paste this link into your browser:
+                    </p>
+                    <p style="font-size: 14px; color: #667eea; word-break: break-all; background: #f7f7f7; padding: 12px; border-radius: 6px;">
+                        ${acceptUrl}
+                    </p>
+                    
+                    <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+                    
+                    <p style="font-size: 13px; color: #999; margin-top: 20px;">
+                        This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
+                    </p>
+                </div>
+                
+                <div style="text-align: center; margin-top: 20px; color: #999; font-size: 12px;">
+                    <p>© ${new Date().getFullYear()} ${organizationName}. All rights reserved.</p>
+                </div>
+            </body>
+            </html>
+        `,
+        text: `
+You've been invited to join ${organizationName}!
+
+${inviterName} has invited you to join their organization.
+
+Accept the invitation by visiting this link:
+${acceptUrl}
+
+This invitation will expire in 7 days.
+
+If you didn't expect this invitation, you can safely ignore this email.
+        `.trim()
+    };
+
+    try {
+        const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(emailData)
+        });
+
+        if (!response.ok) {
+            const error = await response.text();
+            throw new Error(`Failed to send invitation email: ${error}`);
+        }
+
+        console.log(`✓ Invitation email sent to ${toEmail}`);
+    } catch (error) {
+        console.error('Failed to send invitation email:', error);
+        throw error;
     }
 }
 

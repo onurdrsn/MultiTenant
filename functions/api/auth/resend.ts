@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                     subject: 'Verify your email address',
                     html: getVerificationEmailTemplate(verificationToken, verifyUrl),
                 },
-                env.FROM_EMAIL || 'onboarding@resend.dev'
+                env.FROM_EMAIL || 'onboarding@resend.com'
             );
         }
 

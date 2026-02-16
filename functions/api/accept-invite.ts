@@ -93,9 +93,25 @@ export const onRequestGet: PagesFunction<{ DATABASE_URL: string }> = async (cont
             return errorResponse('This invitation has expired', 400);
         }
 
+        // Get organization name and role name
+        const { query: dbQuery } = await import('../db');
+
+        const orgResult = await dbQuery(
+            env.DATABASE_URL,
+            'SELECT name FROM tenants WHERE id = $1',
+            [invitation.tenant_id]
+        );
+
+        const roleResult = await dbQuery(
+            env.DATABASE_URL,
+            'SELECT name FROM roles WHERE id = $1',
+            [invitation.role_id]
+        );
+
         return successResponse({
             email: invitation.email,
-            tenantId: invitation.tenant_id,
+            organizationName: orgResult.rows[0]?.name || 'Organization',
+            role: roleResult.rows[0]?.name || 'Member',
             expiresAt: invitation.expires_at
         });
 

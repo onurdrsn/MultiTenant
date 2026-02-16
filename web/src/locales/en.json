@@ -148,7 +148,10 @@
         "manageAccess": "Manage access and roles",
         "searchUsers": "Search users...",
         "noUsersFound": "No users found",
-        "noActions": "No actions available"
+        "noActions": "No actions available",
+        "demoteToUser": "Demote to user",
+        "promoteToAdmin": "Promote to admin",
+        "removeUser": "Remove user"
     },
     "modals": {
         "createProjectTitle": "Create New Project",

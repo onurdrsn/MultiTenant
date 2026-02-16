@@ -14,7 +14,7 @@ interface InviteMemberModalProps {
 export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({ isOpen, onClose, onSuccess }) => {
     const { t } = useTranslation();
     const [email, setEmail] = useState('');
-    const [role, setRole] = useState('USER');
+    const [role, setRole] = useState('MEMBER');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [emailValidation, setEmailValidation] = useState<{ isValid: boolean; message?: string } | null>(null);
@@ -69,6 +69,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({ isOpen, on
 
         try {
             const token = localStorage.getItem('token');
+            console.log(role);
             const response = await fetch('/api/invites', {
                 method: 'POST',
                 headers: {

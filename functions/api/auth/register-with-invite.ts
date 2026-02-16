@@ -54,16 +54,24 @@ export const onRequestPost: PagesFunction<{ DATABASE_URL: string; JWT_SECRET: st
         // Hash password
         const hashedPassword = await hashPassword(password);
 
-        // Create user with the invited tenant and role
+        // Create user (without tenant_id - multi-tenant uses user_tenants table)
         const userResult = await query(
             env.DATABASE_URL,
-            `INSERT INTO users (tenant_id, email, password_hash, first_name, last_name, role_id, is_verified)
-             VALUES ($1, $2, $3, $4, $5, $6, true)
-             RETURNING id, tenant_id, email, first_name, last_name, role_id, created_at`,
-            [invitation.tenant_id, email, hashedPassword, firstName, lastName, invitation.role_id]
+            `INSERT INTO users (email, password_hash, first_name, last_name, is_active, email_verified_at)
+             VALUES ($1, $2, $3, $4, true, NOW())
+             RETURNING id, email, first_name, last_name, created_at`,
+            [email, hashedPassword, firstName, lastName]
         );
 
         const user = userResult.rows[0];
+
+        // Add user to tenant with invited role
+        await query(
+            env.DATABASE_URL,
+            `INSERT INTO user_tenants (user_id, tenant_id, role_id)
+             VALUES ($1, $2, $3)`,
+            [user.id, invitation.tenant_id, invitation.role_id]
+        );
 
         // Mark invitation as accepted
         await acceptInvitation(env.DATABASE_URL, invitationToken, user.id);
@@ -72,15 +80,15 @@ export const onRequestPost: PagesFunction<{ DATABASE_URL: string; JWT_SECRET: st
         const roleResult = await query(
             env.DATABASE_URL,
             'SELECT name FROM roles WHERE id = $1',
-            [user.role_id]
+            [invitation.role_id]
         );
-        const roleName = roleResult.rows[0]?.name || 'USER';
+        const roleName = roleResult.rows[0]?.name || 'MEMBER';
 
         // Generate JWT token
         const token = await generateToken({
             userId: user.id,
             email: user.email,
-            tenantId: user.tenant_id,
+            tenantId: invitation.tenant_id,
             role: roleName
         }, env.JWT_SECRET);
 
@@ -90,10 +98,11 @@ export const onRequestPost: PagesFunction<{ DATABASE_URL: string; JWT_SECRET: st
                 email: user.email,
                 firstName: user.first_name,
                 lastName: user.last_name,
-                tenantId: user.tenant_id,
+                tenantId: invitation.tenant_id,
                 role: roleName
             },
-            token
+            token,
+            message: 'Account created successfully! Welcome to the team.'
         });
 
     } catch (error: any) {

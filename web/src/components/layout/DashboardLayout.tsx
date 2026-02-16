@@ -3,9 +3,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
-import { ThemeToggle } from '../ThemeToggle';
-import { LanguageSwitcher } from '../LanguageSwitcher';
-import { LogOut, Home, User as UserIcon, Shield } from 'lucide-react';
+// import { ThemeToggle } from '../ThemeToggle';
+// import { LanguageSwitcher } from '../LanguageSwitcher';
+import { LogOut, Home, User as UserIcon, Shield, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface DashboardLayoutProps {
@@ -54,6 +54,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                                     </Button>
                                 </Link>
 
+                                <Link to="/search">
+                                    <Button variant={location.pathname === '/search' ? 'primary' : 'ghost'} size="sm">
+                                        <Search className="w-4 h-4 mr-2" />
+                                        Search
+                                    </Button>
+                                </Link>
+
                                 {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
                                     <Link to="/admin">
                                         <Button variant={location.pathname === '/admin' ? 'primary' : 'ghost'} size="sm">
@@ -66,8 +73,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <LanguageSwitcher />
-                            <ThemeToggle />
+                            {/* <LanguageSwitcher /> */}
+                            {/* <ThemeToggle /> */}
                             <Button variant="ghost" size="sm" onClick={handleLogout}>
                                 <LogOut className="w-4 h-4" />
                                 <span className="hidden sm:inline ml-2">{t('auth.logout')}</span>

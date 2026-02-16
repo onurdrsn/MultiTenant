@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Layout, ArrowRight } from 'lucide-react';
-import { ThemeToggle } from './ThemeToggle';
+// import { ThemeToggle } from './ThemeToggle';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from 'react-i18next';
-import { LanguageSwitcher } from './LanguageSwitcher';
+// import { LanguageSwitcher } from './LanguageSwitcher';
 
 export const Navbar: React.FC = () => {
     const { isAuthenticated, user } = useAuthStore();
@@ -38,8 +38,8 @@ export const Navbar: React.FC = () => {
 
                         <div className="h-4 w-px bg-gray-200 dark:bg-gray-700 mx-2" />
 
-                        <ThemeToggle />
-                        <LanguageSwitcher />
+                        {/* <ThemeToggle /> */}
+                        {/* <LanguageSwitcher /> */}
 
                         {isAuthenticated ? (
                             <div className="flex items-center space-x-4">
