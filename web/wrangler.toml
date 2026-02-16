@@ -6,5 +6,5 @@ compatibility_date = "2026-02-07"
 name = "tenant-web"
 pages_build_output_dir = "dist"
 
-[vars]
+[env.production.vars]
 VITE_API_URL = "https://api.tenant.onurdrsn.com.tr"
