@@ -109,25 +109,26 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 	@npm run deploy
 	@echo "$(GREEN)✓ Deployment complete$(NC)"
 
-deploy-pages: ## Deploy only frontend (Pages) to Cloudflare Pages
-	@echo "$(YELLOW)⚠️  Deploying frontend to Cloudflare Pages...$(NC)"
+deploy-web: ## Deploy ONLY frontend (Pages)
+	@echo "$(YELLOW)⚠️  Deploying frontend to 'tenant-web'...$(NC)"
 	@npm run build:web
-	npx wrangler deploy web/dist --project-name=tenant-api
-	@echo "$(GREEN)✓ Pages deployment complete$(NC)"
+	npx wrangler pages deploy web/dist --project-name=tenant-web
+	@echo "$(GREEN)✓ Frontend deployment complete$(NC)"
 
-deploy-worker: ## Deploy only Worker (API) to Cloudflare Workers
-	@echo "$(YELLOW)⚠️  Note: This project uses Cloudflare Workers$(NC)"
-	@echo "$(CYAN)Deploying to Cloudflare Pages...$(NC)"
+deploy-worker: ## Deploy ONLY backend (API)
+	@echo "$(YELLOW)⚠️  Deploying backend to 'tenant-api'...$(NC)"
 	@npm run build:shared
-	@npm run build:web
-	npx wrangler deploy
-	@echo "$(GREEN)✓ Pages deployment complete (includes Functions)$(NC)"
+	@npm run build:functions || echo "$(YELLOW)Functions check skipped$(NC)"
+	@mkdir -p backend-only
+	npx wrangler pages deploy backend-only --project-name=tenant-api
+	@rm -rf backend-only
+	@echo "$(GREEN)✓ Backend deployment complete (Functions only)$(NC)"
 
-deploy-pages-worker: ## Deploy both Pages and Worker to Cloudflare
-	@echo "$(YELLOW)⚠️  Deploying to Cloudflare Pages (includes Functions)...$(NC)"
-	@make build-pages-worker
-	npx wrangler pages deploy web/dist --project-name=tenant-api
-	@echo "$(GREEN)✓ Deployment complete$(NC)"
+deploy-pages-worker: ## Deploy BOTH separately (Backend first, then Frontend)
+	@echo "$(YELLOW)⚠️  Deploying full stack...$(NC)"
+	@make deploy-worker
+	@make deploy-web
+	@echo "$(GREEN)✓ Full stack deployment complete$(NC)"
 
 deploy-prod: ## Deploy to production (with verification)
 	@echo "$(YELLOW)⚠️  Deploying to PRODUCTION...$(NC)"

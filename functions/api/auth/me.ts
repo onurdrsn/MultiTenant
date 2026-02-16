@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             return errorResponse('Missing authorization token', 401);
         }
 
-        const authUser = verifyToken(token, env.JWT_SECRET);
+        const authUser = await verifyToken(token, env.JWT_SECRET);
         if (!authUser) {
             return errorResponse('Invalid or expired token', 401);
         }

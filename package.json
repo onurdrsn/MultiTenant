@@ -25,7 +25,8 @@
     "preview": "npm run build:all && wrangler pages dev web/dist",
     "test:types": "tsc --noEmit",
     "deploy": "npm run build:all && wrangler pages deploy web/dist",
-    "deploy:functions": "wrangler deploy",
+    "deploy:functions": "wrangler pages deploy backend-only --project-name=tenant-api",
+    "deploy:web": "wrangler pages deploy web/dist --project-name=tenant-web",
     "deploy:prod": "npm run build:verify && npm run deploy -- --env=production",
     "lint": "cd web && npm run lint",
     "verify-build": "node scripts/verify-build.js"
