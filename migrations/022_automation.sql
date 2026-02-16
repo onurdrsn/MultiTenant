@@ -1,4 +1,13 @@
+
 -- Automation Rules and Webhooks Schema
+
+CREATE OR REPLACE FUNCTION update_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
 -- Automation Rules Table
 CREATE TABLE IF NOT EXISTS automation_rules (

@@ -120,7 +120,7 @@ deploy-worker: ## Deploy only Worker (API) to Cloudflare Workers
 	@echo "$(CYAN)Deploying to Cloudflare Pages...$(NC)"
 	@npm run build:shared
 	@npm run build:web
-	npx wrangler pages deploy
+	npx wrangler deploy
 	@echo "$(GREEN)✓ Pages deployment complete (includes Functions)$(NC)"
 
 deploy-pages-worker: ## Deploy both Pages and Worker to Cloudflare

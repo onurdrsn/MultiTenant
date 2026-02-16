@@ -1,7 +1,6 @@
-
 import { createResponse, parseBody } from '../../utils/http';
 import { withAuth } from '../../utils/auth-middleware';
-import { db } from '../../db';
+import { Client } from '@neondatabase/serverless';
 
 // POST /api/v2/webhooks - Create new webhook
 export const onRequestPost = withAuth(async ({ request, env, data }) => {
@@ -12,7 +11,7 @@ export const onRequestPost = withAuth(async ({ request, env, data }) => {
         return createResponse({ error: 'Name and URL are required' }, 400);
     }
 
-    const client = db(env.DATABASE_URL);
+    const client = new Client(env.DATABASE_URL);
     await client.connect();
 
     try {
@@ -43,7 +42,7 @@ export const onRequestPost = withAuth(async ({ request, env, data }) => {
 // GET /api/v2/webhooks - List webhooks
 export const onRequestGet = withAuth(async ({ request, env, data }) => {
     const { tenantId } = data;
-    const client = db(env.DATABASE_URL);
+    const client = new Client(env.DATABASE_URL);
     await client.connect();
 
     try {

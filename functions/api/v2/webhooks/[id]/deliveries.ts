@@ -1,7 +1,6 @@
-
 import { createResponse } from '../../../../utils/http';
 import { withAuth } from '../../../../utils/auth-middleware';
-import { db } from '../../../../db';
+import { Client } from '@neondatabase/serverless';
 
 // GET /api/v2/webhooks/:id/deliveries - Get delivery history
 export const onRequestGet = withAuth(async ({ request, env, params, data }) => {
@@ -12,7 +11,7 @@ export const onRequestGet = withAuth(async ({ request, env, params, data }) => {
         return createResponse({ error: 'Webhook ID is required' }, 400);
     }
 
-    const client = db(env.DATABASE_URL);
+    const client = new Client(env.DATABASE_URL);
     await client.connect();
 
     try {
