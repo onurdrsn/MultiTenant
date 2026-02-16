@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
@@ -85,14 +86,9 @@ export const Profile: React.FC = () => {
     useEffect(() => {
         const loadPreferences = async () => {
             try {
-                const response = await fetch('/api/preferences', {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`
-                    }
-                });
-                const data = await response.json();
-                if (data.success && data.data.preferences) {
-                    const prefs = data.data.preferences;
+                const data = await api.get<{ preferences: any }>('/preferences');
+                if (data.preferences) {
+                    const prefs = data.preferences;
                     setPreferences({
                         language: prefs.language || 'en',
                         theme: prefs.theme || 'system',
@@ -115,28 +111,15 @@ export const Profile: React.FC = () => {
         setIsLoading(true);
         setMessage(null);
         try {
-            const response = await fetch('/api/me', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify(formData)
-            });
+            const data = await api.patch<{ user: any }>('/me', formData);
 
-            const data = await response.json();
-
-            if (data.success) {
-                const token = localStorage.getItem('token');
-                if (token) {
-                    setAuth(data.data.user, token);
-                }
-                setMessage({ type: 'success', text: t('profile.saveSuccess') });
-            } else {
-                setMessage({ type: 'error', text: data.error || t('profile.saveError') });
+            const token = localStorage.getItem('token');
+            if (token) {
+                setAuth(data.user, token);
             }
-        } catch (error) {
-            setMessage({ type: 'error', text: t('profile.saveError') });
+            setMessage({ type: 'success', text: t('profile.saveSuccess') });
+        } catch (error: any) {
+            setMessage({ type: 'error', text: error.message || t('profile.saveError') });
         } finally {
             setIsLoading(false);
         }
@@ -159,28 +142,15 @@ export const Profile: React.FC = () => {
 
         setIsLoading(true);
         try {
-            const response = await fetch('/api/me/password', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify({
-                    currentPassword: passwordData.currentPassword,
-                    newPassword: passwordData.newPassword
-                })
+            await api.patch('/me/password', {
+                currentPassword: passwordData.currentPassword,
+                newPassword: passwordData.newPassword
             });
 
-            const data = await response.json();
-
-            if (data.success) {
-                setMessage({ type: 'success', text: 'Password changed successfully' });
-                setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-            } else {
-                setMessage({ type: 'error', text: data.error || 'Failed to change password' });
-            }
-        } catch (error) {
-            setMessage({ type: 'error', text: 'Failed to change password' });
+            setMessage({ type: 'success', text: 'Password changed successfully' });
+            setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        } catch (error: any) {
+            setMessage({ type: 'error', text: error.message || 'Failed to change password' });
         } finally {
             setIsLoading(false);
         }
@@ -190,40 +160,27 @@ export const Profile: React.FC = () => {
         setPreferencesLoading(true);
         setMessage(null);
         try {
-            const response = await fetch('/api/preferences', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify({
-                    language: preferences.language,
-                    theme: preferences.theme,
-                    timezone: preferences.timezone,
-                    email_notifications: preferences.emailNotifications,
-                    task_notifications: preferences.taskNotifications,
-                    invite_notifications: preferences.inviteNotifications
-                })
+            await api.patch('/preferences', {
+                language: preferences.language,
+                theme: preferences.theme,
+                timezone: preferences.timezone,
+                email_notifications: preferences.emailNotifications,
+                task_notifications: preferences.taskNotifications,
+                invite_notifications: preferences.inviteNotifications
             });
 
-            const data = await response.json();
+            setMessage({ type: 'success', text: 'Preferences saved successfully' });
 
-            if (data.success) {
-                setMessage({ type: 'success', text: 'Preferences saved successfully' });
-
-                // Apply theme immediately if changed
-                if (preferences.theme !== 'system') {
-                    document.documentElement.classList.toggle('dark', preferences.theme === 'dark');
-                } else {
-                    // Follow system preference
-                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                    document.documentElement.classList.toggle('dark', isDark);
-                }
+            // Apply theme immediately if changed
+            if (preferences.theme !== 'system') {
+                document.documentElement.classList.toggle('dark', preferences.theme === 'dark');
             } else {
-                setMessage({ type: 'error', text: data.error || 'Failed to save preferences' });
+                // Follow system preference
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.documentElement.classList.toggle('dark', isDark);
             }
-        } catch (error) {
-            setMessage({ type: 'error', text: 'Failed to save preferences' });
+        } catch (error: any) {
+            setMessage({ type: 'error', text: error.message || 'Failed to save preferences' });
         } finally {
             setPreferencesLoading(false);
         }

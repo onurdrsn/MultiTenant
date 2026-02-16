@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { api } from '../../services/api';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -24,37 +25,17 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
         setError('');
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/api/projects', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ name, description })
-            });
+            const response = await api.post<{ project: { id: string; name: string } }>('/projects', { name, description });
 
-            if (!response.ok) {
-                let errorMessage = t('errors.createProjectFailed');
-                try {
-                    const data = await response.json();
-                    errorMessage = data.error || errorMessage;
-                } catch (e) {
-                    console.error('Failed to parse error response', e);
-                    errorMessage = `${t('errors.serverError')}: ${response.status} ${response.statusText}`;
-                }
-                throw new Error(errorMessage);
-            }
-
-            const data = await response.json();
-            const newProject = data.data?.project; // Assuming API returns { data: { project: { id, name, ... } } }
+            // The api client returns the data property directly if successful
+            const newProject = response.project;
 
             onSuccess(newProject);
             onClose();
             setName('');
             setDescription('');
         } catch (err: any) {
-            setError(err.message);
+            setError(err.message || t('errors.createProjectFailed'));
         } finally {
             setLoading(false);
         }

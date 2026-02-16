@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../services/api';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
@@ -41,26 +42,21 @@ export const Register: React.FC = () => {
     const fetchInvitationDetails = async (token: string) => {
         try {
             setLoadingInvite(true);
-            const response = await fetch(`/api/accept-invite?token=${token}`);
-            const data = await response.json();
+            const data = await api.get<{ email: string; organizationName?: string }>(`/auth/accept-invite?token=${token}`);
 
-            if (data.success) {
-                setInviteData({
-                    tenantId: '', // Not needed for display
-                    email: data.data.email,
-                    token
-                });
-                setFormData(prev => ({
-                    ...prev,
-                    email: data.data.email,
-                    organizationName: data.data.organizationName || 'Organization',
-                    organizationSlug: '' // Will be filled by backend
-                }));
-            } else {
-                setError(data.error || 'Invalid invitation link');
-            }
-        } catch (err) {
-            setError('Failed to load invitation details');
+            setInviteData({
+                tenantId: '', // Not needed for display
+                email: data.email,
+                token
+            });
+            setFormData(prev => ({
+                ...prev,
+                email: data.email,
+                organizationName: data.organizationName || 'Organization',
+                organizationSlug: '' // Will be filled by backend
+            }));
+        } catch (err: any) {
+            setError(err.message || 'Failed to load invitation details');
         } finally {
             setLoadingInvite(false);
         }
@@ -88,21 +84,13 @@ export const Register: React.FC = () => {
         try {
             // If registering via invitation, use special endpoint
             if (inviteData) {
-                const response = await fetch('/api/auth/register-with-invite', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        ...formData,
-                        invitationToken: inviteData.token
-                    })
+                const data = await api.post<{ user: any; token: string }>('/auth/register-with-invite', {
+                    ...formData,
+                    invitationToken: inviteData.token
                 });
-                const data = await response.json();
-                if (data.success) {
-                    setAuth(data.data.user, data.data.token);
-                    navigate('/dashboard');
-                } else {
-                    throw new Error(data.error || 'Registration failed');
-                }
+
+                setAuth(data.user, data.token);
+                navigate('/dashboard');
             } else {
                 const response = await authService.register(formData);
                 setAuth(response.user, response.token);

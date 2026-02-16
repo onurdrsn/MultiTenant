@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { api } from '../services/api';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
@@ -40,6 +41,7 @@ export const Dashboard: React.FC = () => {
     const [selectedProjectId, setSelectedProjectId] = useState<string>('');
     const [tasks, setTasks] = useState<Task[]>([]);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     // Drag and drop state
     const [activeTask, setActiveTask] = useState<Task | null>(null);
@@ -55,53 +57,56 @@ export const Dashboard: React.FC = () => {
         })
     );
 
-    const fetchProjects = async () => {
-        console.log('🔍 fetchProjects called at:', new Date().toISOString());
-        console.trace('fetchProjects call stack');
-        try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/api/projects', {
-                headers: {
-                    'Authorization': `Bearer ${token} `
-                }
-            });
-            if (response.ok) {
-                const data = await response.json();
-                const projectList = data.data.projects || [];
-                console.log('✅ Fetched projects:', projectList.length);
-                setProjects(projectList);
-
-                // Auto-select first project if none selected
-                if (projectList.length > 0 && !selectedProjectId) {
-                    setSelectedProjectId(projectList[0].id);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to fetch projects', error);
-        }
-    };
-
-    const fetchTasks = async (projectId: string) => {
-        if (!projectId) return;
-
+    const fetchProjects = useCallback(async () => {
         try {
             setLoading(true);
-            const token = localStorage.getItem('token');
-            const response = await fetch(`/api/tasks?projectId=${projectId}`, {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setTasks(data.data.tasks || []);
+            const response = await api.get<{ projects: any[] }>('/projects');
+            setProjects(response.projects);
+
+            if (response.projects.length > 0 && !selectedProjectId) {
+                setSelectedProjectId(response.projects[0].id);
             }
-        } catch (error) {
-            console.error('Failed to fetch tasks', error);
+        } catch (err: any) {
+            console.error('Failed to fetch projects', err);
+            setError(err.message || t('errors.fetchProjectsFailed'));
         } finally {
             setLoading(false);
         }
-    };
+    }, [t, selectedProjectId]);
+
+    const fetchTasks = useCallback(async (projectId: string) => {
+        try {
+            setLoading(true);
+            const response = await api.get<{ tasks: Task[] }>(`/tasks?projectId=${projectId}`);
+            setTasks(response.tasks);
+        } catch (err: any) {
+            console.error('Failed to fetch tasks', err);
+            setError(err.message || t('errors.fetchTasksFailed'));
+        } finally {
+            setLoading(false);
+        }
+    }, [t]);
+
+    // Derived state
+    // const selectedProject = projects.find(p => p.id === selectedProjectId);
+
+    // Fetch projects on component mount
+    useEffect(() => {
+        // Only fetch once, even in StrictMode
+        if (!hasFetchedProjects.current) {
+            hasFetchedProjects.current = true;
+            fetchProjects();
+        }
+    }, [fetchProjects]);
+
+    // Fetch tasks when selected project changes
+    useEffect(() => {
+        if (selectedProjectId) {
+            fetchTasks(selectedProjectId);
+        } else {
+            setTasks([]); // Clear tasks if no project is selected
+        }
+    }, [selectedProjectId, fetchTasks]);
 
     const updateTaskStatus = async (taskId: string, newStatus: string) => {
         console.log('Updating task:', taskId, 'to status:', newStatus);
@@ -112,47 +117,21 @@ export const Dashboard: React.FC = () => {
         }
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/api/tasks', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token} `
-                },
-                body: JSON.stringify({
-                    taskId,
-                    status: newStatus
-                })
+            await api.patch('/tasks', {
+                taskId,
+                status: newStatus
             });
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                console.error('Server error:', errorData);
-                throw new Error('Failed to update task status');
-            }
-
             // Refresh tasks after update
-            fetchTasks(selectedProjectId);
-        } catch (error) {
+            if (selectedProjectId) {
+                fetchTasks(selectedProjectId);
+            }
+        } catch (error: any) {
             console.error('Failed to update task status', error);
+            setError(error.message || t('errors.updateTaskStatusFailed'));
             // Revert optimistic update on error
-            fetchTasks(selectedProjectId);
         }
     };
-
-    useEffect(() => {
-        // Only fetch once, even in StrictMode
-        if (!hasFetchedProjects.current) {
-            hasFetchedProjects.current = true;
-            fetchProjects();
-        }
-    }, []);
-
-    useEffect(() => {
-        if (selectedProjectId) {
-            fetchTasks(selectedProjectId);
-        }
-    }, [selectedProjectId]);
 
     const handleProjectCreated = (newProject?: { id: string; name: string }) => {
         if (newProject) {
@@ -225,7 +204,7 @@ export const Dashboard: React.FC = () => {
         {
             title: t('dashboard.completionRate'),
             value: tasks.length > 0
-                ? `${Math.round((tasksByStatus.DONE.length / tasks.length) * 100)}% `
+                ? `${Math.round((tasksByStatus.DONE.length / tasks.length) * 100)}%`
                 : '0%',
             icon: TrendingUp,
             color: 'text-orange-600 dark:text-orange-400',
@@ -252,6 +231,12 @@ export const Dashboard: React.FC = () => {
                 onSuccess={handleInviteSent}
             />
 
+            {error && (
+                <div className="mb-4 p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-200 rounded-lg border border-red-200 dark:border-red-800">
+                    {error}
+                </div>
+            )}
+
             <div className="space-y-6">
                 {/* Header with Stats */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -260,7 +245,7 @@ export const Dashboard: React.FC = () => {
                             const Icon = stat.icon;
                             return (
                                 <div key={stat.title} className="flex items-center gap-2">
-                                    <Icon className={`w-5 h-5 ${stat.color}`} />
+                                    <Icon className={`w - 5 h - 5 ${stat.color} `} />
                                     <div>
                                         <p className="text-2xl font-bold text-gray-900 dark:text-white">{stat.value}</p>
                                         <p className="text-xs text-gray-500 dark:text-gray-400">{stat.title}</p>

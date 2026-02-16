@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../../services/api';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import { useTranslation } from 'react-i18next';
@@ -72,32 +73,19 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         }
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/api/tasks', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    projectId,
-                    title,
-                    description,
-                    priority,
-                    status,
-                    dueDate: dueDate || undefined
-                })
+            await api.post('/tasks', {
+                projectId,
+                title,
+                description,
+                priority,
+                status,
+                dueDate: dueDate || undefined
             });
-
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || t('errors.createTaskFailed'));
-            }
 
             onSuccess();
             onClose();
         } catch (err: any) {
-            setError(err.message);
+            setError(err.message || t('errors.createTaskFailed'));
         } finally {
             setLoading(false);
         }

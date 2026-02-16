@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { api } from '../../services/api';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -17,6 +18,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({ isOpen, on
     const [role, setRole] = useState('MEMBER');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [success, setSuccess] = useState(false);
     const [emailValidation, setEmailValidation] = useState<{ isValid: boolean; message?: string } | null>(null);
 
     // Validate email in real-time
@@ -59,37 +61,23 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({ isOpen, on
         e.preventDefault();
         setLoading(true);
         setError('');
-
-        // Final validation check
-        if (emailValidation && !emailValidation.isValid) {
-            setError(emailValidation.message || 'Invalid email address');
-            setLoading(false);
-            return;
-        }
+        setSuccess(false);
 
         try {
-            const token = localStorage.getItem('token');
-            console.log(role);
-            const response = await fetch('/api/invites', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ email, role })
-            });
+            await api.post('/invites', { email, role });
 
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || t('errors.inviteFailed'));
-            }
-
-            onSuccess();
-            onClose();
+            setSuccess(true);
             setEmail('');
-            setRole('MEMBER');
+            setRole('VIEWER');
+            if (onSuccess) onSuccess();
+
+            // Auto close after 2 seconds on success
+            setTimeout(() => {
+                onClose();
+                setSuccess(false);
+            }, 2000);
         } catch (err: any) {
-            setError(err.message);
+            setError(err.message || t('errors.inviteFailed'));
         } finally {
             setLoading(false);
         }
@@ -99,6 +87,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({ isOpen, on
         <Modal isOpen={isOpen} onClose={onClose} title={t('dashboard.inviteMember')}>
             <form onSubmit={handleSubmit} className="space-y-4">
                 {error && <Alert variant="error">{error}</Alert>}
+                {success && <Alert variant="success">{t('dashboard.inviteSent')}</Alert>}
 
                 <div className="space-y-1">
                     <Input

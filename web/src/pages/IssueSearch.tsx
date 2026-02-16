@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../services/api';
 import { Search, Filter, Star, Save, X, ChevronDown } from 'lucide-react';
-import { useAuthStore } from '../stores/authStore';
+// import { useAuthStore } from '../stores/authStore';
 
 interface SearchResult {
     issue_key: string;
@@ -25,7 +26,7 @@ interface SavedFilter {
 }
 
 export const IssueSearch: React.FC = () => {
-    const token = useAuthStore((state) => state.token);
+    // const token = useAuthStore((state) => state.token); // Removed unused token
     const [jqlQuery, setJqlQuery] = useState('');
     const [results, setResults] = useState<SearchResult[]>([]);
     const [loading, setLoading] = useState(false);
@@ -46,25 +47,17 @@ export const IssueSearch: React.FC = () => {
     ];
 
     useEffect(() => {
+        const loadSavedFilters = async () => {
+            try {
+                const data = await api.get<{ filters: SavedFilter[] }>('/v2/filters');
+                setSavedFilters(data.filters);
+            } catch (err) {
+                console.error('Failed to load filters:', err);
+                setError((err as Error).message || 'Failed to load filters');
+            }
+        };
         loadSavedFilters();
     }, []);
-
-    const loadSavedFilters = async () => {
-        try {
-            const response = await fetch('/api/v2/filters', {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
-            });
-            const data = await response.json();
-            if (data.success) {
-                setSavedFilters(data.data.filters);
-            }
-        } catch (err) {
-            console.error('Failed to load filters:', err);
-        }
-    };
 
     const executeSearch = async (query: string = jqlQuery) => {
         if (!query.trim()) {
@@ -76,25 +69,12 @@ export const IssueSearch: React.FC = () => {
         setError('');
 
         try {
-            const response = await fetch('/api/v2/search', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ jql: query })
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                setResults(data.data.issues);
-                setExecutionTime(data.data.executionTime);
-            } else {
-                setError(data.error || 'Search failed');
-            }
-        } catch (err: any) {
-            setError(err.message || 'Failed to execute search');
+            const data = await api.post<{ issues: SearchResult[]; executionTime: number }>('/v2/search', { jql: query });
+            setResults(data.issues);
+            setExecutionTime(data.executionTime);
+        } catch (err) {
+            console.error('Search failed:', err);
+            setError((err as Error).message || 'Search failed');
         } finally {
             setLoading(false);
         }
@@ -102,47 +82,31 @@ export const IssueSearch: React.FC = () => {
 
     const saveFilter = async (name: string, description: string, isFavorite: boolean) => {
         try {
-            const response = await fetch('/api/v2/filters', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    name,
-                    description,
-                    jql: jqlQuery,
-                    isFavorite,
-                    isShared: false
-                })
+            const data = await api.post<{ filter: SavedFilter }>('/v2/filters', {
+                name,
+                description,
+                jql: jqlQuery,
+                isFavorite,
+                isShared: false
             });
 
-            const data = await response.json();
-
-            if (data.success) {
-                setSavedFilters([...savedFilters, data.data.filter]);
-                setShowSaveDialog(false);
-            } else {
-                setError(data.error || 'Failed to save filter');
-            }
-        } catch (err: any) {
-            setError(err.message || 'Failed to save filter');
+            setSavedFilters([...savedFilters, data.filter]);
+            setShowSaveDialog(false);
+        } catch (err) {
+            console.error('Failed to save filter:', err);
+            setError((err as Error).message || 'Failed to save filter');
         }
     };
 
     const toggleFavorite = async (filterId: string, currentFavorite: boolean) => {
         try {
-            await fetch(`/api/v2/filters/${filterId}`, {
-                method: 'PATCH',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ isFavorite: !currentFavorite })
-            });
-            loadSavedFilters();
+            await api.patch(`/v2/filters/${filterId}`, { isFavorite: !currentFavorite });
+            // Re-fetch filters to update the state
+            const data = await api.get<{ filters: SavedFilter[] }>('/v2/filters');
+            setSavedFilters(data.filters);
         } catch (err) {
             console.error('Failed to toggle favorite:', err);
+            setError((err as Error).message || 'Failed to toggle favorite');
         }
     };
 
@@ -150,15 +114,15 @@ export const IssueSearch: React.FC = () => {
         if (!confirm('Are you sure you want to delete this filter?')) return;
 
         try {
-            await fetch(`/api/v2/filters/${filterId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
-            loadSavedFilters();
+            await api.delete(`/v2/filters/${filterId}`);
+            // Re-fetch filters to update the state
+            const data = await api.get<{ success: boolean; data: { filters: SavedFilter[] } }>('/v2/filters');
+            if (data.success) {
+                setSavedFilters(data.data.filters);
+            }
         } catch (err) {
             console.error('Failed to delete filter:', err);
+            setError((err as Error).message || 'Failed to delete filter');
         }
     };
 

@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { api } from '../services/api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 export const AcceptInvite: React.FC = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { t } = useTranslation(); // Added useTranslation hook
     const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'expired'>('loading');
     const [message, setMessage] = useState('');
     const [inviteData, setInviteData] = useState<any>(null);
@@ -11,29 +14,36 @@ export const AcceptInvite: React.FC = () => {
     useEffect(() => {
         const token = searchParams.get('token');
 
-        if (!token) {
-            setStatus('error');
-            setMessage('Invalid invitation link');
-            return;
-        }
-
-        // Verify invitation token
-        fetch(`/api/accept-invite?token=${token}`)
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    setInviteData(data.data);
-                    setStatus('success');
-                } else {
-                    setStatus('error');
-                    setMessage(data.error || 'Invalid or expired invitation');
-                }
-            })
-            .catch(() => {
+        const acceptInvite = async () => {
+            if (!token) {
                 setStatus('error');
-                setMessage('Failed to verify invitation');
-            });
-    }, [searchParams]);
+                setMessage(t('errors.invalidInviteToken'));
+                return;
+            }
+
+            try {
+                // Determine if we need to call accept-invite (if user exists) or just validate it
+                // Assuming this endpoint validates and/or accepts
+                const data = await api.get<{ message: string; email: string; requiresRegistration?: boolean; organizationName?: string; role?: string }>(`/accept-invite?token=${token}`);
+
+                if (data.requiresRegistration) {
+                    navigate(`/register?token=${token}&email=${encodeURIComponent(data.email)}`);
+                } else {
+                    // If registration is not required, it means the user already exists and the invite is accepted.
+                    // We can display a success message and redirect to login.
+                    setInviteData(data); // Still set inviteData if we want to display it before redirect
+                    setStatus('success');
+                    setMessage(t('auth.inviteAccepted'));
+                    setTimeout(() => navigate('/login'), 2000);
+                }
+            } catch (err: any) {
+                setStatus('error');
+                setMessage(err.message || t('errors.inviteAcceptFailed'));
+            }
+        };
+
+        acceptInvite();
+    }, [searchParams, navigate, t]); // Updated dependency array
 
     const handleAccept = () => {
         const token = searchParams.get('token');

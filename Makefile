@@ -119,9 +119,7 @@ deploy-worker: ## Deploy ONLY backend (API)
 	@echo "$(YELLOW)⚠️  Deploying backend to 'tenant-api'...$(NC)"
 	@npm run build:shared
 	@npm run build:functions || echo "$(YELLOW)Functions check skipped$(NC)"
-	@mkdir -p backend-only
-	npx wrangler pages deploy backend-only --project-name=tenant-api
-	@rm -rf backend-only
+	npx wrangler deploy
 	@echo "$(GREEN)✓ Backend deployment complete (Functions only)$(NC)"
 
 deploy-pages-worker: ## Deploy BOTH separately (Backend first, then Frontend)

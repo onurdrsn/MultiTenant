@@ -23,7 +23,7 @@
     "dev:web": "cd web && npm run dev",
     "dev:watch": "npm run build:shared -- --watch & npm run dev:web",
     "preview": "npm run build:all && wrangler pages dev web/dist",
-    "test:types": "tsc --noEmit",
+    "test:types": "tsc -b --noEmit",
     "deploy": "npm run build:all && wrangler pages deploy web/dist",
     "deploy:functions": "wrangler pages deploy backend-only --project-name=tenant-api",
     "deploy:web": "wrangler pages deploy web/dist --project-name=tenant-web",
