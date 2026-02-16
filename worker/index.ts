@@ -50,39 +50,39 @@ app.use('*', cors({
 // --- Routes ---
 
 // API V2
-app.all('/api/v2/webhooks/:id/deliveries*', adapt(webhookDeliveriesModule));
-app.all('/api/v2/webhooks*', adapt(webhooksModule));
-app.all('/api/v2/issues/:key/comments*', adapt(commentsModule));
-app.all('/api/v2/issues*', adapt(issuesModule));
-app.all('/api/v2/sprints*', adapt(sprintsModule));
-app.all('/api/v2/boards*', adapt(boardsModule));
-app.all('/api/v2/search*', adapt(searchModule));
-app.all('/api/v2/filters*', adapt(filtersModule));
-app.all('/api/v2/custom-fields*', adapt(customFieldsModule));
-app.all('/api/v2/dashboards*', adapt(dashboardsModule));
-app.all('/api/v2/automation-rules*', adapt(automationRulesModule));
+app.all('/v2/webhooks/:id/deliveries*', adapt(webhookDeliveriesModule));
+app.all('/v2/webhooks*', adapt(webhooksModule));
+app.all('/v2/issues/:key/comments*', adapt(commentsModule));
+app.all('/v2/issues*', adapt(issuesModule));
+app.all('/v2/sprints*', adapt(sprintsModule));
+app.all('/v2/boards*', adapt(boardsModule));
+app.all('/v2/search*', adapt(searchModule));
+app.all('/v2/filters*', adapt(filtersModule));
+app.all('/v2/custom-fields*', adapt(customFieldsModule));
+app.all('/v2/dashboards*', adapt(dashboardsModule));
+app.all('/v2/automation-rules*', adapt(automationRulesModule));
 
 // Auth
-app.all('/api/auth/login', adapt(loginModule));
-app.all('/api/auth/register', adapt(registerModule));
-app.all('/api/auth/register-with-invite', adapt(registerWithInviteModule));
-app.all('/api/auth/verify', adapt(verifyModule));
-app.all('/api/auth/resend', adapt(resendModule));
-app.all('/api/auth/me', adapt(authMeModule));
+app.all('/auth/login', adapt(loginModule));
+app.all('/auth/register', adapt(registerModule));
+app.all('/auth/register-with-invite', adapt(registerWithInviteModule));
+app.all('/auth/verify', adapt(verifyModule));
+app.all('/auth/resend', adapt(resendModule));
+app.all('/auth/me', adapt(authMeModule));
 
 // API V1 / General
-app.all('/api/me/password', adapt(passwordModule));
-app.all('/api/me', adapt(meModule));
-app.all('/api/projects*', adapt(projectsModule));
-app.all('/api/tasks*', adapt(tasksModule));
-app.all('/api/users*', adapt(usersModule));
-app.all('/api/invites/:id', adapt(inviteIdModule));
-app.all('/api/invites', adapt(invitesModule));
-app.all('/api/notifications*', adapt(notificationsModule));
-app.all('/api/settings*', adapt(settingsModule));
-app.all('/api/accept-invite', adapt(acceptInviteModule));
-app.all('/api/preferences*', adapt(preferencesModule));
-app.all('/api/verify', adapt(generalVerifyModule));
+app.all('/me/password', adapt(passwordModule));
+app.all('/me', adapt(meModule));
+app.all('/projects*', adapt(projectsModule));
+app.all('/tasks*', adapt(tasksModule));
+app.all('/users*', adapt(usersModule));
+app.all('/invites/:id', adapt(inviteIdModule));
+app.all('/invites', adapt(invitesModule));
+app.all('/notifications*', adapt(notificationsModule));
+app.all('/settings*', adapt(settingsModule));
+app.all('/accept-invite', adapt(acceptInviteModule));
+app.all('/preferences*', adapt(preferencesModule));
+app.all('/verify', adapt(generalVerifyModule));
 
 // 404 Handler
 app.all('*', (c) => {
