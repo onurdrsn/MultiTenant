@@ -2,6 +2,7 @@ import { PagesFunction } from '@cloudflare/workers-types';
 import { query } from '../../db';
 import { verifyToken } from '../../auth-utils';
 import { WorkflowEngine } from '../../domain/workflows/WorkflowEngine';
+// import { CustomFieldValidator } from '../../domain/customfields/CustomFieldValidator';
 
 interface Env {
     DATABASE_URL: string;
@@ -69,6 +70,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (method === 'GET' && url.pathname.includes('/transitions')) {
             const issueKey = url.pathname.split('/')[4];
             return await handleGetTransitions(env.DATABASE_URL, tenantId, issueKey);
+        }
+
+        // POST /api/v2/issues/:key/custom-fields - Set custom field values
+        if (method === 'POST' && url.pathname.includes('/custom-fields')) {
+            const issueKey = url.pathname.split('/')[4];
+            const body = await request.json();
+            return await handleSetCustomFields(env.DATABASE_URL, tenantId, issueKey, body);
+        }
+
+        // GET /api/v2/issues/:key/custom-fields - Get custom field values
+        if (method === 'GET' && url.pathname.includes('/custom-fields')) {
+            const issueKey = url.pathname.split('/')[4];
+            return await handleGetCustomFields(env.DATABASE_URL, tenantId, issueKey);
         }
 
         return new Response(JSON.stringify({ error: 'Not found' }), {
@@ -413,3 +427,117 @@ async function handleGetTransitions(
         headers: { 'Content-Type': 'application/json' }
     });
 }
+
+async function handleSetCustomFields(
+    databaseUrl: string,
+    tenantId: string,
+    issueKey: string,
+    body: any
+) {
+    const { customFields } = body; // { fieldKey: value, ... }
+
+    if (!customFields || typeof customFields !== 'object') {
+        throw new Error('customFields object is required');
+    }
+
+    // Get issue
+    const issueResult = await query(
+        databaseUrl,
+        'SELECT id, project_id, issue_type_id FROM issues WHERE issue_key = $1 AND tenant_id = $2 AND is_deleted = FALSE',
+        [issueKey, tenantId]
+    );
+
+    if (issueResult.rows.length === 0) {
+        throw new Error('Issue not found');
+    }
+
+    const issue = issueResult.rows[0];
+
+    // Get applicable custom fields
+    const fieldsResult = await query(
+        databaseUrl,
+        `SELECT * FROM custom_fields 
+         WHERE tenant_id = $1 
+         AND is_deleted = FALSE
+         AND (project_id IS NULL OR project_id = $2)
+         AND (issue_type_id IS NULL OR issue_type_id = $3)`,
+        [tenantId, issue.project_id, issue.issue_type_id]
+    );
+
+    const fields = fieldsResult.rows;
+    const validator = new CustomFieldValidator();
+
+    // Validate all fields
+    const validationResult = validator.validateAll(fields, customFields);
+    if (!validationResult.valid) {
+        return new Response(JSON.stringify({
+            success: false,
+            errors: validationResult.errors
+        }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
+    // Upsert custom field values
+    const results = [];
+    for (const field of fields) {
+        const value = customFields[field.field_key];
+
+        if (value !== undefined) {
+            const result = await query(
+                databaseUrl,
+                `INSERT INTO custom_field_values (tenant_id, issue_id, custom_field_id, value)
+                 VALUES ($1, $2, $3, $4)
+                 ON CONFLICT (issue_id, custom_field_id) 
+                 DO UPDATE SET value = $4, updated_at = NOW()
+                 RETURNING *`,
+                [tenantId, issue.id, field.id, JSON.stringify({ value })]
+            );
+            results.push(result.rows[0]);
+        }
+    }
+
+    return new Response(JSON.stringify({
+        success: true,
+        data: { customFieldValues: results }
+    }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+    });
+}
+
+async function handleGetCustomFields(
+    databaseUrl: string,
+    tenantId: string,
+    issueKey: string
+) {
+    // Get issue
+    const issueResult = await query(
+        databaseUrl,
+        'SELECT id FROM issues WHERE issue_key = $1 AND tenant_id = $2 AND is_deleted = FALSE',
+        [issueKey, tenantId]
+    );
+
+    if (issueResult.rows.length === 0) {
+        throw new Error('Issue not found');
+    }
+
+    const issueId = issueResult.rows[0].id;
+
+    // Use the helper function to get all custom fields with values
+    const result = await query(
+        databaseUrl,
+        'SELECT * FROM get_issue_custom_fields($1)',
+        [issueId]
+    );
+
+    return new Response(JSON.stringify({
+        success: true,
+        data: { customFields: result.rows }
+    }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+    });
+}
+
