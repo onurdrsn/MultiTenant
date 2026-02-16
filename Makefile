@@ -1,4 +1,4 @@
-.PHONY: help install build build-shared build-web dev dev-watch web test lint verify preview deploy deploy-prod migrate migrate-reset format status install-global env-setup build:pages build:worker build:pages-worker deploy:pages deploy:worker deploy:pages-worker dev:pages dev:worker dev:pages-worker
+.PHONY: help install build build-shared build-web dev dev-watch web test lint verify preview deploy deploy-prod migrate migrate-reset format status install-global env-setup build-pages build-worker build-pages-worker deploy-pages deploy-worker deploy-pages-worker dev-pages dev-worker dev-pages-worker
 
 # Color output
 CYAN := \033[0;36m
@@ -35,17 +35,17 @@ build: ## Build entire monorepo
 	@npm run build:all
 	@echo "$(GREEN)✓ Build complete$(NC)"
 
-build:pages: ## Build frontend (Pages) only
+build-pages: ## Build frontend (Pages) only
 	@echo "$(CYAN)Building frontend (Pages)...$(NC)"
 	@npm run build:web
 	@echo "$(GREEN)✓ Frontend built$(NC)"
 
-build:worker: ## Build Worker (API functions) only
+build-worker: ## Build Worker (API functions) only
 	@echo "$(CYAN)Building Worker (API functions)...$(NC)"
 	@npm run build:functions || npm run build:shared
 	@echo "$(GREEN)✓ Worker built$(NC)"
 
-build:pages-worker: ## Build both Pages and Worker
+build-pages-worker: ## Build both Pages and Worker
 	@echo "$(CYAN)Building Pages and Worker...$(NC)"
 	@npm run build:shared
 	@npm run build:web
@@ -66,15 +66,15 @@ dev: ## Start all development servers (Pages + Worker)
 	@echo "$(CYAN)Starting all development servers...$(NC)"
 	@npm run dev:all
 
-dev:pages: ## Start only Pages (frontend) development
+dev-pages: ## Start only Pages (frontend) development
 	@echo "$(CYAN)Starting Pages (frontend) development...$(NC)"
 	@cd web && npm run dev
 
-dev:worker: ## Start only Worker (backend) development
+dev-worker: ## Start only Worker (backend) development
 	@echo "$(CYAN)Starting Worker (backend) development...$(NC)"
 	@npm run dev
 
-dev:pages-worker: ## Start both Pages and Worker development
+dev-pages-worker: ## Start both Pages and Worker development
 	@echo "$(CYAN)Starting Pages and Worker development...$(NC)"
 	@npm run dev:all
 
@@ -109,21 +109,21 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 	@npm run deploy
 	@echo "$(GREEN)✓ Deployment complete$(NC)"
 
-deploy:pages: ## Deploy only frontend (Pages) to Cloudflare Pages
+deploy-pages: ## Deploy only frontend (Pages) to Cloudflare Pages
 	@echo "$(YELLOW)⚠️  Deploying frontend to Cloudflare Pages...$(NC)"
 	@npm run build:web
 	npx wrangler pages deploy web/dist --project-name=tenant-task-saas
 	@echo "$(GREEN)✓ Pages deployment complete$(NC)"
 
-deploy:worker: ## Deploy only Worker (API) to Cloudflare Workers
+deploy-worker: ## Deploy only Worker (API) to Cloudflare Workers
 	@echo "$(YELLOW)⚠️  Deploying Worker to Cloudflare...$(NC)"
 	@npm run build:functions || npm run build:shared
 	npx wrangler deploy --config wrangler-workers.toml --env production
 	@echo "$(GREEN)✓ Worker deployment complete$(NC)"
 
-deploy:pages-worker: ## Deploy both Pages and Worker to Cloudflare
+deploy-pages-worker: ## Deploy both Pages and Worker to Cloudflare
 	@echo "$(YELLOW)⚠️  Deploying Pages and Worker...$(NC)"
-	@make build:pages-worker
+	@make build-pages-worker
 	npx wrangler pages deploy web/dist --project-name=tenant-task-saas
 	npx wrangler deploy --config wrangler-workers.toml --env production
 	@echo "$(GREEN)✓ Pages and Worker deployment complete$(NC)"
