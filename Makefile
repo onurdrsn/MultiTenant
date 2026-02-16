@@ -112,21 +112,22 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 deploy-pages: ## Deploy only frontend (Pages) to Cloudflare Pages
 	@echo "$(YELLOW)⚠️  Deploying frontend to Cloudflare Pages...$(NC)"
 	@npm run build:web
-	npx wrangler pages deploy web/dist --project-name=tenant-task-saas
+	npx wrangler pages deploy web/dist --project-name=tenant-api
 	@echo "$(GREEN)✓ Pages deployment complete$(NC)"
 
 deploy-worker: ## Deploy only Worker (API) to Cloudflare Workers
-	@echo "$(YELLOW)⚠️  Deploying Worker to Cloudflare...$(NC)"
-	@npm run build:functions || npm run build:shared
-	npx wrangler deploy --config wrangler-workers.toml --env production
-	@echo "$(GREEN)✓ Worker deployment complete$(NC)"
+	@echo "$(YELLOW)⚠️  Note: This project uses Cloudflare Pages Functions, not Workers$(NC)"
+	@echo "$(CYAN)Deploying to Cloudflare Pages...$(NC)"
+	@npm run build:shared
+	@npm run build:web
+	npx wrangler pages deploy web/dist --project-name=tenant-api
+	@echo "$(GREEN)✓ Pages deployment complete (includes Functions)$(NC)"
 
 deploy-pages-worker: ## Deploy both Pages and Worker to Cloudflare
-	@echo "$(YELLOW)⚠️  Deploying Pages and Worker...$(NC)"
+	@echo "$(YELLOW)⚠️  Deploying to Cloudflare Pages (includes Functions)...$(NC)"
 	@make build-pages-worker
-	npx wrangler pages deploy web/dist --project-name=tenant-task-saas
-	npx wrangler deploy --config wrangler-workers.toml --env production
-	@echo "$(GREEN)✓ Pages and Worker deployment complete$(NC)"
+	npx wrangler pages deploy web/dist --project-name=tenant-api
+	@echo "$(GREEN)✓ Deployment complete$(NC)"
 
 deploy-prod: ## Deploy to production (with verification)
 	@echo "$(YELLOW)⚠️  Deploying to PRODUCTION...$(NC)"
