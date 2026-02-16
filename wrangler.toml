@@ -9,7 +9,7 @@ compatibility_flags = ["nodejs_compat"]
 # Environment configurations (Pages supports 'preview' and 'production')
 
 [env.production]
-name = "tenant-task-saas-prod"
+name = "tenant-api"
 # Vars can be set in dashboard or here if not sensitive
 
 # Routes are typically managed in dashboard or via custom domains, 

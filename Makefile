@@ -112,15 +112,15 @@ deploy: ## Deploy entire monorepo to Cloudflare Pages
 deploy-pages: ## Deploy only frontend (Pages) to Cloudflare Pages
 	@echo "$(YELLOW)⚠️  Deploying frontend to Cloudflare Pages...$(NC)"
 	@npm run build:web
-	npx wrangler pages deploy web/dist --project-name=tenant-api
+	npx wrangler deploy web/dist --project-name=tenant-api
 	@echo "$(GREEN)✓ Pages deployment complete$(NC)"
 
 deploy-worker: ## Deploy only Worker (API) to Cloudflare Workers
-	@echo "$(YELLOW)⚠️  Note: This project uses Cloudflare Pages Functions, not Workers$(NC)"
+	@echo "$(YELLOW)⚠️  Note: This project uses Cloudflare Workers$(NC)"
 	@echo "$(CYAN)Deploying to Cloudflare Pages...$(NC)"
 	@npm run build:shared
 	@npm run build:web
-	npx wrangler pages deploy web/dist --project-name=tenant-api
+	npx wrangler pages deploy
 	@echo "$(GREEN)✓ Pages deployment complete (includes Functions)$(NC)"
 
 deploy-pages-worker: ## Deploy both Pages and Worker to Cloudflare
