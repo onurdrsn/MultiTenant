@@ -1,38 +1,16 @@
 name = "tenant-api"
-main = "functions/index.ts"
+pages_build_output_dir = "web/dist"
 compatibility_date = "2026-02-07"
 compatibility_flags = ["nodejs_compat"]
 
-# Pages configuration
-pages_build_output_dir = "web/dist"
+# Pages Functions configuration (implicit)
+# No need for [build] or [main] as Pages handles this automatically
 
-# Monorepo build configuration
-[build]
-command = "npm run build:all"
-cwd = "."
-watch_paths = ["functions/**/*.ts", "shared/src/**/*.ts"]
+# Environment configurations (Pages supports 'preview' and 'production')
 
-[build.upload]
-main = "functions"
-
-# Development configuration
-[env.development]
-name = "tenant-task-saas-dev"
-
-[[env.development.routes]]
-pattern = "*.api.tenant.onurdrsn.com.tr/*"
-zone_name = "api.tenant.onurdrsn.com.tr"
-
-# Production configuration
 [env.production]
 name = "tenant-task-saas-prod"
+# Vars can be set in dashboard or here if not sensitive
 
-[[env.production.routes]]
-pattern = "tenant.onurdrsn.com.tr/*"
-zone_pattern = "onurdrsn.com.tr/*"
-
-# Pages configuration for frontend
-[pages_build_configuration]
-build_caching = true
-root_dir = "web/dist"
-
+# Routes are typically managed in dashboard or via custom domains, 
+# but can be defined if using Workers Custom Domains
