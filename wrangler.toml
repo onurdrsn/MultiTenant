@@ -1,6 +1,6 @@
 name = "tenant-api"
 main = "worker/index.ts"
-compatibility_date = "2026-02-16"
+compatibility_date = "2026-04-07"
 compatibility_flags = ["nodejs_compat"]
 
 account_id = "df78ac02dad5500795c67541353ed776"
