@@ -12,8 +12,8 @@ workers_dev = false
 ########################################
 
 [[routes]]
-pattern = "api.tenant.onurdrsn.com.tr/*"
-zone_name = "onurdrsn.com.tr"
+pattern = "api.tenant.onurd.com.tr/*"
+zone_name = "onurd.com.tr"
 
 ########################################
 # NON-SECRET ENV VARS
@@ -22,8 +22,8 @@ zone_name = "onurdrsn.com.tr"
 [vars]
 NODE_ENV = "production"
 JWT_EXPIRES_IN = "7d"
-APP_URL = "https://tenant.onurdrsn.com.tr"
-FROM_EMAIL = "notifications@onurdrsn.com.tr"
+APP_URL = "https://tenant.onurd.com.tr"
+FROM_EMAIL = "notifications@onurd.com.tr"
 WRANGLER_SEND_METRICS = "true"
 
 ########################################
